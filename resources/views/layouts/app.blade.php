@@ -26,7 +26,7 @@
         ]],
         ['id' => 'g-laporan', 'judul' => 'Laporan', 'item' => [
             ['Neraca Keuangan', 'bi-bar-chart-line', 'admin.neraca.index'],
-            ['Hitung SHU', 'bi-calculator', null],
+            ['Hitung SHU', 'bi-calculator', 'admin.shu.index'],
             ['Ekspor Laporan', 'bi-file-earmark-arrow-down', null],
             ['Pengingat WhatsApp', 'bi-whatsapp', null],
         ]],

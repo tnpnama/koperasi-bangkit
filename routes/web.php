@@ -15,6 +15,7 @@ use App\Http\Controllers\PersetujuanController;
 use App\Http\Controllers\PinjamanController;
 use App\Http\Controllers\ProfilController;
 use App\Http\Controllers\RiwayatController;
+use App\Http\Controllers\ShuController;
 use App\Http\Controllers\SimpananController;
 use App\Http\Middleware\MuatKonfigurasi;
 use Illuminate\Support\Facades\Auth;
@@ -87,8 +88,14 @@ Route::middleware(['auth', MuatKonfigurasi::class])->group(function () {
         // Riwayat Dana Koperasi (uang masuk dan keluar), satu menu dengan Neraca
         Route::get('/neraca/riwayat', [KeuanganController::class, 'riwayat'])->name('neraca.riwayat');
 
+        // Hitung SHU
+        Route::get('/shu', [ShuController::class, 'index'])->name('shu.index');
+        Route::post('/shu', [ShuController::class, 'simpan'])->name('shu.simpan');
+
         // Khusus SuperAdmin
         Route::middleware('role:superadmin')->group(function () {
+            Route::delete('/shu/{tahun}', [ShuController::class, 'buka'])->whereNumber('tahun')->name('shu.buka');
+
             Route::get('/persetujuan', [PersetujuanController::class, 'index'])->name('persetujuan.index');
             Route::post('/persetujuan/{pengajuan}/setujui', [PersetujuanController::class, 'setujui'])->name('persetujuan.setujui');
             Route::post('/persetujuan/{pengajuan}/tolak', [PersetujuanController::class, 'tolak'])->name('persetujuan.tolak');
