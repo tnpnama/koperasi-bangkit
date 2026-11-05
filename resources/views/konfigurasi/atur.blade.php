@@ -44,7 +44,7 @@
                                            value="{{ old($kunci, $d['tampil']) }}"
                                            class="form-control @error($kunci) is-invalid @enderror {{ $d['tipe'] === 'rupiah' ? 'input-rupiah' : '' }}"
                                            @if ($d['tipe'] === 'persen') inputmode="decimal" @elseif ($d['tipe'] !== 'teks') inputmode="numeric" @endif
-                                           autocomplete="off" required>
+                                           autocomplete="off" {{ empty($d['opsional']) ? 'required' : '' }}>
 
                                     @if ($d['tipe'] === 'persen')
                                         <span class="input-group-text">%</span>

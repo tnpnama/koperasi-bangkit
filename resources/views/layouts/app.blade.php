@@ -27,7 +27,7 @@
         ['id' => 'g-laporan', 'judul' => 'Laporan', 'item' => [
             ['Neraca Keuangan', 'bi-bar-chart-line', 'admin.neraca.index'],
             ['Hitung SHU', 'bi-calculator', 'admin.shu.index'],
-            ['Ekspor Laporan', 'bi-file-earmark-arrow-down', null],
+            ['Ekspor Laporan', 'bi-file-earmark-arrow-down', 'admin.laporan.index'],
             ['Pengingat WhatsApp', 'bi-whatsapp', 'admin.pengingat.index'],
         ]],
         ['id' => 'g-master', 'judul' => 'Data Master', 'super' => true, 'item' => [

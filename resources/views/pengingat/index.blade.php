@@ -1,11 +1,23 @@
 @extends('layouts.app')
 
 @section('title', 'Pengingat WhatsApp')
-@section('subtitle', 'Ingatkan anggota yang punya tagihan bulan ini')
+@section('subtitle', 'Kirim pengingat tagihan, slip SHU, dan ringkasan ke WhatsApp anggota')
 
 @section('content')
 @php
     $rp = fn ($n) => 'Rp ' . number_format($n, 0, ',', '.');
+    $jenisSemua = \App\Support\Pengingat::JENIS;
+
+    // Kolom tabel per jenis pesan: [judul kolom, kunci data, tebal?]
+    $kolom = match ($jenis) {
+        'shu'       => [['Simpanan Wajib', 'wajib'], ['Jasa Pinjaman', 'jasa'], ['SHR', 'shr'], ['SHU', 'shu', true]],
+        'ringkasan' => [['Pokok', 'pokok'], ['Wajib', 'wajib'], ['SHR', 'shr'], ['Total Simpanan', 'simpanan'], ['Sisa Pinjaman', 'sisa', true]],
+        default     => [['Cicilan', 'cicilan'], ['Denda', 'denda'], ['Simpanan Wajib', 'wajib'], ['Total', 'total', true]],
+    };
+
+    // Parameter yang dibawa terus saat pindah halaman
+    $bawa = array_filter(['jenis' => $jenis, 'tahun' => $jenis === 'shu' ? $tahun : null]);
+    $jumlahKolom = count($kolom) + 4;
 @endphp
 <style>
     .kartu-wa { background: #fff; border: 1px solid var(--garis); border-radius: 14px; padding: 14px 16px; height: 100%; }
@@ -24,30 +36,76 @@
 @if (session('sukses')) <div class="alert alert-success">{{ session('sukses') }}</div> @endif
 @if (session('error')) <div class="alert alert-danger">{{ session('error') }}</div> @endif
 
+{{-- Pilihan jenis pesan --}}
+<ul class="nav nav-pills mb-3">
+    @foreach ($jenisSemua as $kode => $nama)
+        <li class="nav-item">
+            <a class="nav-link {{ $kode === $jenis ? 'active' : '' }}" href="{{ route('admin.pengingat.index', ['jenis' => $kode]) }}">{{ $nama }}</a>
+        </li>
+    @endforeach
+</ul>
+
 <div class="alert alert-info py-2">
     <i class="bi bi-info-circle"></i>
     Sistem tidak mengirim pesan sendiri. Tombol <strong>Kirim WhatsApp</strong> membuka WhatsApp dengan nomor dan pesan yang sudah terisi.
-    Pesan baru terkirim setelah Anda menekan tombol kirim di WhatsApp.
+    Pesan baru terkirim setelah Anda menekan tombol kirim di WhatsApp. Dengan begitu data tiap anggota hanya sampai ke anggota itu sendiri.
 </div>
 
-<div class="row g-3 mb-3">
-    <div class="col-6 col-lg-3"><div class="kartu-wa"><div class="label">Perlu diingatkan ({{ $bulanTeks }})</div><div class="angka">{{ count($daftar) }} anggota</div></div></div>
-    <div class="col-6 col-lg-3"><div class="kartu-wa"><div class="label">Sudah lewat jatuh tempo</div><div class="angka" style="color:#c0392b">{{ $terlambat }} anggota</div></div></div>
-    <div class="col-12 col-lg-6"><div class="kartu-wa"><div class="label">Total tagihan yang belum masuk</div><div class="angka">{{ $rp($total) }}</div></div></div>
-</div>
+{{-- Ringkasan dan pilihan khusus tiap jenis --}}
+@if ($jenis === 'pengingat')
+    @php
+        $terlambat = count(array_filter($semua, fn ($d) => $d['terlambat']));
+    @endphp
+    <div class="row g-3 mb-3">
+        <div class="col-6 col-lg-3"><div class="kartu-wa"><div class="label">Perlu diingatkan ({{ $bulanTeks }})</div><div class="angka">{{ count($semua) }} anggota</div></div></div>
+        <div class="col-6 col-lg-3"><div class="kartu-wa"><div class="label">Sudah lewat jatuh tempo</div><div class="angka" style="color:#c0392b">{{ $terlambat }} anggota</div></div></div>
+        <div class="col-12 col-lg-6"><div class="kartu-wa"><div class="label">Total tagihan yang belum masuk</div><div class="angka">{{ $rp(array_sum(array_column($semua, 'total'))) }}</div></div></div>
+    </div>
+@elseif ($jenis === 'shu')
+    <form method="GET" action="{{ route('admin.pengingat.index') }}" class="d-flex align-items-end gap-2 mb-3">
+        <input type="hidden" name="jenis" value="shu">
+        <div>
+            <label class="form-label fw-semibold mb-1" for="tahun">Tahun SHU</label>
+            <select name="tahun" id="tahun" class="form-select" onchange="this.form.submit()">
+                @foreach ($daftarTahun as $t)
+                    <option value="{{ $t }}" @selected($t === $tahun)>{{ $t }}</option>
+                @endforeach
+            </select>
+        </div>
+    </form>
+
+    @if (! $shuTersimpan)
+        <div class="alert alert-warning">
+            Hasil SHU tahun {{ $tahun }} belum disimpan, jadi belum ada slip yang bisa dikirim.
+            Buka <a href="{{ route('admin.shu.index', ['tahun' => $tahun]) }}">Hitung SHU</a>, lalu simpan dan kunci hasilnya dulu.
+        </div>
+    @endif
+
+    <div class="row g-3 mb-3">
+        <div class="col-6"><div class="kartu-wa"><div class="label">Penerima SHU {{ $tahun }}</div><div class="angka">{{ count($semua) }} anggota</div></div></div>
+        <div class="col-6"><div class="kartu-wa"><div class="label">Total SHU dibagikan</div><div class="angka">{{ $rp(array_sum(array_column($semua, 'shu'))) }}</div></div></div>
+    </div>
+@else
+    <div class="row g-3 mb-3">
+        <div class="col-12 col-lg-4"><div class="kartu-wa"><div class="label">Anggota di daftar</div><div class="angka">{{ count($semua) }} anggota</div></div></div>
+        <div class="col-6 col-lg-4"><div class="kartu-wa"><div class="label">Total simpanan</div><div class="angka">{{ $rp(array_sum(array_column($semua, 'simpanan'))) }}</div></div></div>
+        <div class="col-6 col-lg-4"><div class="kartu-wa"><div class="label">Total sisa pinjaman</div><div class="angka">{{ $rp(array_sum(array_column($semua, 'sisa'))) }}</div></div></div>
+    </div>
+@endif
 
 {{-- Daftar --}}
 <div class="panel-dash mb-3" style="height:auto">
     <div class="judul">
-        <span>Daftar yang Perlu Diingatkan</span>
+        <span>Daftar Anggota</span>
         <form method="GET" action="{{ route('admin.pengingat.index') }}" class="d-flex align-items-center gap-2">
+            @foreach ($bawa as $k => $v) <input type="hidden" name="{{ $k }}" value="{{ $v }}"> @endforeach
             @if ($dipakai) <input type="hidden" name="template" value="{{ $dipakai->id }}"> @endif
             <div class="input-group input-group-sm" style="width:260px">
                 <input type="search" name="cari" value="{{ $cari }}" class="form-control" placeholder="Cari nama atau No. HP..." autocomplete="off">
                 <button type="submit" class="btn btn-outline-secondary" title="Cari"><i class="bi bi-search"></i></button>
             </div>
             @if ($cari !== '')
-                <a href="{{ route('admin.pengingat.index', $dipakai ? ['template' => $dipakai->id] : []) }}" class="btn btn-sm btn-outline-dark">Reset</a>
+                <a href="{{ route('admin.pengingat.index', $bawa + ($dipakai ? ['template' => $dipakai->id] : [])) }}" class="btn btn-sm btn-outline-dark">Reset</a>
             @endif
         </form>
     </div>
@@ -56,7 +114,7 @@
             Pesan memakai template <strong>{{ $dipakai->nama }}</strong>. Untuk menggantinya, klik template lain di bagian Template Pesan.
         @endif
         @if ($cari !== '')
-            Menampilkan {{ count($daftar) }} dari {{ $jumlahSemua }} anggota.
+            Menampilkan {{ count($daftar) }} dari {{ count($semua) }} anggota.
         @endif
     </div>
     <div class="table-responsive">
@@ -65,11 +123,8 @@
                 <tr>
                     <th style="width:50px">No</th>
                     <th>Nama</th>
-                    <th class="text-end">Cicilan</th>
-                    <th class="text-end">Denda</th>
-                    <th class="text-end">Simpanan Wajib</th>
-                    <th class="text-end">Total</th>
-                    <th>Terakhir Diingatkan</th>
+                    @foreach ($kolom as $k) <th class="text-end">{{ $k[0] }}</th> @endforeach
+                    <th>Terakhir Dikirim</th>
                     <th>Aksi</th>
                 </tr>
             </thead>
@@ -79,13 +134,12 @@
                         <td>{{ $i + 1 }}</td>
                         <td>
                             {{ $d['nama'] }}
-                            @if ($d['terlambat']) <span class="badge text-bg-danger">Terlambat</span> @endif
+                            @if ($jenis === 'pengingat' && $d['terlambat']) <span class="badge text-bg-danger">Terlambat</span> @endif
                             <div class="text-muted small">{{ $d['no_hp'] }}</div>
                         </td>
-                        <td class="text-end">{{ $rp($d['cicilan']) }}</td>
-                        <td class="text-end">{{ $rp($d['denda']) }}</td>
-                        <td class="text-end">{{ $rp($d['wajib']) }}</td>
-                        <td class="text-end fw-bold">{{ $rp($d['total']) }}</td>
+                        @foreach ($kolom as $k)
+                            <td class="text-end {{ ! empty($k[2]) ? 'fw-bold' : '' }}">{{ $rp($d[$k[1]]) }}</td>
+                        @endforeach
                         <td class="small">
                             @if (isset($terakhir[$d['user_id']]))
                                 {{ $terakhir[$d['user_id']]->format('d/m/Y H:i') }}
@@ -103,6 +157,8 @@
                                     @csrf
                                     <input type="hidden" name="user_id" value="{{ $d['user_id'] }}">
                                     <input type="hidden" name="template_id" value="{{ $dipakai->id }}">
+                                    <input type="hidden" name="jenis" value="{{ $jenis }}">
+                                    <input type="hidden" name="tahun" value="{{ $tahun }}">
                                     <button type="submit" class="tombol-wa"><i class="bi bi-whatsapp"></i> Kirim WhatsApp</button>
                                 </form>
                             @endif
@@ -115,11 +171,15 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="8" class="text-center text-muted py-4">
+                    <tr><td colspan="{{ $jumlahKolom }}" class="text-center text-muted py-4">
                         @if ($cari !== '')
                             Tidak ada anggota yang cocok dengan "{{ $cari }}".
-                        @else
+                        @elseif ($jenis === 'pengingat')
                             Tidak ada anggota yang perlu diingatkan untuk {{ $bulanTeks }}.
+                        @elseif ($jenis === 'shu')
+                            Belum ada hasil SHU tersimpan untuk tahun {{ $tahun }}.
+                        @else
+                            Belum ada data simpanan atau pinjaman anggota.
                         @endif
                     </td></tr>
                 @endforelse
@@ -129,15 +189,21 @@
 </div>
 
 <div class="form-text mb-4">
-    Yang masuk daftar: anggota aktif dengan cicilan pinjaman yang jatuh tempo sampai akhir bulan ini atau sudah terlambat (beserta dendanya),
-    dan anggota yang Simpanan Wajib bulan ini dicatat "belum" di Input Simpanan Bulanan.
+    @if ($jenis === 'pengingat')
+        Yang masuk daftar: anggota aktif dengan cicilan pinjaman yang jatuh tempo sampai akhir bulan ini atau sudah terlambat (beserta dendanya),
+        dan anggota yang Simpanan Wajib bulan ini dicatat "belum" di Input Simpanan Bulanan.
+    @elseif ($jenis === 'shu')
+        Slip SHU diambil dari hasil yang sudah disimpan dan dikunci di Hitung SHU, jadi angkanya selalu sama dengan hasil resmi.
+    @else
+        Saldo simpanan dan sisa pinjaman dihitung per hari ini untuk semua anggota aktif yang punya simpanan atau pinjaman.
+    @endif
 </div>
 
 {{-- Template --}}
 <div class="panel-aksi mb-3" id="template-pesan">
     <div class="d-flex justify-content-between align-items-center mb-1">
-        <div class="judul mb-0">Template Pesan</div>
-        <a href="{{ route('admin.pengingat.template.baru') }}" class="tb tb-ungu"><i class="bi bi-plus-lg"></i> Template Baru</a>
+        <div class="judul mb-0">Template Pesan: {{ $jenisSemua[$jenis] }}</div>
+        <a href="{{ route('admin.pengingat.template.baru', ['jenis' => $jenis]) }}" class="tb tb-ungu"><i class="bi bi-plus-lg"></i> Template Baru</a>
     </div>
     <div class="form-text mb-2">Klik salah satu template untuk memakainya.</div>
     <div class="row g-3">
@@ -145,7 +211,7 @@
             <div class="col-md-6 col-xl-4">
                 <div class="kartu-template h-100 {{ $dipakai && $t->id === $dipakai->id ? 'dipakai' : '' }}"
                      role="button" tabindex="0"
-                     data-pilih="{{ route('admin.pengingat.index', array_filter(['template' => $t->id, 'cari' => $cari])) }}#template-pesan">
+                     data-pilih="{{ route('admin.pengingat.index', array_filter($bawa + ['template' => $t->id, 'cari' => $cari])) }}#template-pesan">
                     <div class="d-flex justify-content-between align-items-start gap-2">
                         <strong>{{ $t->nama }}</strong>
                         @if ($dipakai && $t->id === $dipakai->id) <span class="badge text-bg-success">Dipakai</span> @endif
@@ -189,18 +255,19 @@
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0 tabel-wa">
             <thead class="table-light">
-                <tr><th>Waktu</th><th>Anggota</th><th>Template</th><th>Dibuka oleh</th></tr>
+                <tr><th>Waktu</th><th>Anggota</th><th>Jenis</th><th>Template</th><th>Dibuka oleh</th></tr>
             </thead>
             <tbody>
                 @forelse ($riwayat as $r)
                     <tr>
                         <td>{{ $r->created_at->format('d/m/Y H:i') }}</td>
                         <td>{{ $r->nama_anggota }}</td>
+                        <td>{{ $jenisSemua[$r->jenis] ?? $r->jenis }}</td>
                         <td>{{ $r->template_nama }}</td>
                         <td>{{ $r->dikirim_oleh_nama }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="4" class="text-center text-muted py-3">Belum ada pengiriman.</td></tr>
+                    <tr><td colspan="5" class="text-center text-muted py-3">Belum ada pengiriman.</td></tr>
                 @endforelse
             </tbody>
         </table>

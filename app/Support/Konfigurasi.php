@@ -37,6 +37,17 @@ class Konfigurasi
             'bantuan' => 'Tampil di bawah nama singkat, di menu samping dan halaman masuk.',
         ],
 
+        'nama_ketua' => [
+            'grup' => 'Pengurus', 'label' => 'Nama Ketua koperasi',
+            'config' => 'koperasi.ketua', 'tipe' => 'teks', 'bawaan' => '', 'opsional' => true,
+            'bantuan' => 'Dicetak di kolom tanda tangan laporan dan surat. Boleh dikosongkan.',
+        ],
+        'nama_bendahara' => [
+            'grup' => 'Pengurus', 'label' => 'Nama Bendahara koperasi',
+            'config' => 'koperasi.bendahara', 'tipe' => 'teks', 'bawaan' => '', 'opsional' => true,
+            'bantuan' => 'Dicetak di kolom tanda tangan laporan dan surat. Boleh dikosongkan.',
+        ],
+
         'simpanan_pokok' => [
             'grup' => 'Simpanan', 'label' => 'Simpanan Pokok (dibayar sekali)',
             'config' => 'koperasi.nominal.pokok', 'tipe' => 'rupiah', 'min' => 1, 'max' => 1000000000,
@@ -166,7 +177,9 @@ class Konfigurasi
         $aturan = [];
         foreach (self::DAFTAR as $kunci => $d) {
             $aturan[$kunci] = match ($d['tipe']) {
-                'teks'   => ['required', 'string', 'max:100'],
+                'teks'   => ! empty($d['opsional'])
+                    ? ['nullable', 'string', 'max:100']
+                    : ['required', 'string', 'max:100'],
                 'persen' => ['required', 'numeric', 'min:' . $d['min'], 'max:' . $d['max']],
                 default  => ['required', 'integer', 'min:' . $d['min'], 'max:' . $d['max']],
             };

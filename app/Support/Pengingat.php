@@ -3,33 +3,75 @@
 namespace App\Support;
 
 use App\Models\PinjamanCair;
+use App\Models\ShuTahunan;
 use App\Models\TransaksiSimpanan;
 use App\Models\User;
 use Carbon\Carbon;
 
 /**
- * Pengingat WhatsApp: siapa yang perlu diingatkan, isi pesannya, dan tautan wa.me.
+ * Pesan WhatsApp untuk anggota: siapa yang dituju, isi pesannya, dan tautan wa.me.
  *
  * Sistem tidak mengirim pesan sendiri. Tombol "Kirim" membuka WhatsApp dengan nomor dan
  * pesan yang sudah terisi, lalu Admin tinggal menekan kirim di WhatsApp.
  *
- * Yang diingatkan (bulan berjalan):
- *   - cicilan pinjaman yang jatuh tempo sampai akhir bulan ini atau sudah lewat, ditambah denda
- *   - simpanan wajib bulan ini yang sudah dicatat "belum" di Input Simpanan Bulanan
+ * Tiga jenis pesan:
+ *   pengingat : tagihan bulan ini (cicilan jatuh tempo atau terlambat, simpanan wajib yang "belum")
+ *   shu       : rincian SHU satu tahun, dari hasil yang sudah disimpan di Hitung SHU
+ *   ringkasan : saldo simpanan dan sisa pinjaman per hari ini
  */
 class Pengingat
 {
-    // Tanda yang bisa dipakai di template: tanda => keterangan
-    public const TANDA = [
-        '{nama}'     => 'Nama anggota',
-        '{koperasi}' => 'Nama koperasi',
-        '{bulan}'    => 'Bulan dan tahun, misalnya November 2026',
-        '{rincian}'  => 'Daftar tagihan (cicilan, denda, simpanan wajib) beserta totalnya',
-        '{cicilan}'  => 'Jumlah cicilan pinjaman',
-        '{denda}'    => 'Jumlah denda',
-        '{wajib}'    => 'Jumlah simpanan wajib yang belum dibayar',
-        '{total}'    => 'Total semua tagihan',
+    public const JENIS = [
+        'pengingat' => 'Pengingat Tagihan',
+        'shu'       => 'Slip SHU',
+        'ringkasan' => 'Ringkasan Simpanan dan Pinjaman',
     ];
+
+    // Tanda yang bisa dipakai di template, per jenis: tanda => keterangan
+    private const TANDA = [
+        'pengingat' => [
+            '{nama}'     => 'Nama anggota',
+            '{koperasi}' => 'Nama koperasi',
+            '{bulan}'    => 'Bulan dan tahun, misalnya November 2026',
+            '{rincian}'  => 'Daftar tagihan (cicilan, denda, simpanan wajib) beserta totalnya',
+            '{cicilan}'  => 'Jumlah cicilan pinjaman',
+            '{denda}'    => 'Jumlah denda',
+            '{wajib}'    => 'Jumlah simpanan wajib yang belum dibayar',
+            '{total}'    => 'Total semua tagihan',
+        ],
+        'shu' => [
+            '{nama}'            => 'Nama anggota',
+            '{koperasi}'        => 'Nama koperasi',
+            '{tahun}'           => 'Tahun SHU',
+            '{rincian}'         => 'Rincian perhitungan SHU beserta hasil akhirnya',
+            '{simpanan_wajib}'  => 'Total simpanan wajib tahun itu',
+            '{jasa_pinjaman}'   => 'Total jasa pinjaman tahun itu',
+            '{shr}'             => 'Total SHR tahun itu',
+            '{shu}'             => 'SHU yang diterima',
+        ],
+        'ringkasan' => [
+            '{nama}'          => 'Nama anggota',
+            '{koperasi}'      => 'Nama koperasi',
+            '{tanggal}'       => 'Tanggal hari ini, misalnya 5 November 2026',
+            '{rincian}'       => 'Rincian saldo simpanan dan sisa pinjaman',
+            '{pokok}'         => 'Saldo Simpanan Pokok',
+            '{wajib}'         => 'Saldo Simpanan Wajib',
+            '{shr}'           => 'Saldo SHR',
+            '{lainnya}'       => 'Saldo Simpanan Lainnya',
+            '{simpanan}'      => 'Total semua simpanan',
+            '{sisa_pinjaman}' => 'Sisa pinjaman termasuk denda',
+        ],
+    ];
+
+    public static function tanda(string $jenis): array
+    {
+        return self::TANDA[$jenis] ?? self::TANDA['pengingat'];
+    }
+
+    public static function semuaTanda(): array
+    {
+        return self::TANDA;
+    }
 
     // =====================================================
     //  HITUNGAN MURNI (tidak menyentuh database)
@@ -64,6 +106,8 @@ class Pengingat
         return (strlen($d) >= 10 && strlen($d) <= 15) ? $d : null;
     }
 
+    // ----- Rincian per jenis -----
+
     // Daftar tagihan yang bukan nol, satu baris tiap jenis, ditutup baris total
     public static function rincian(int $cicilan, int $denda, int $wajib, string $bulanTeks): string
     {
@@ -82,19 +126,81 @@ class Pengingat
         return implode("\n", $baris);
     }
 
-    // Mengisi tanda di template. $item dari gabung(). Tanda yang tidak dikenal dibiarkan apa adanya.
-    public static function isiPesan(string $template, array $item, string $bulanTeks, string $koperasi): string
+    public static function rincianShu(int $wajib, int $jasa, int $shr, int $shu, int $tahun): string
     {
-        $isi = strtr(str_replace(["\r\n", "\r"], "\n", $template), [
-            '{nama}'     => $item['nama'],
-            '{koperasi}' => $koperasi,
-            '{bulan}'    => $bulanTeks,
-            '{rincian}'  => self::rincian($item['cicilan'], $item['denda'], $item['wajib'], $bulanTeks),
-            '{cicilan}'  => self::rp($item['cicilan']),
-            '{denda}'    => self::rp($item['denda']),
-            '{wajib}'    => self::rp($item['wajib']),
-            '{total}'    => self::rp($item['total']),
+        return implode("\n", [
+            '- Simpanan wajib tahun ' . $tahun . ': ' . self::rp($wajib) . ' (' . Shu::PERSEN_WAJIB . '%)',
+            '- Jasa pinjaman: ' . self::rp($jasa) . ' (' . Shu::PERSEN_JASA . '%)',
+            '- SHR: ' . self::rp($shr) . ' (' . Shu::PERSEN_SHR . '%)',
+            'SHU yang diterima: ' . self::rp($shu),
         ]);
+    }
+
+    public static function rincianRingkasan(array $i, string $tanggal): string
+    {
+        $baris = ['Simpanan per ' . $tanggal . ':'];
+        $baris[] = '- Pokok: ' . self::rp($i['pokok']);
+        $baris[] = '- Wajib: ' . self::rp($i['wajib']);
+        $baris[] = '- SHR: ' . self::rp($i['shr']);
+        if ($i['sukarela'] > 0) {
+            $baris[] = '- Lainnya: ' . self::rp($i['sukarela']);
+        }
+        $baris[] = 'Total simpanan: ' . self::rp($i['simpanan']);
+
+        if ($i['sisa'] > 0) {
+            $baris[] = 'Sisa pinjaman: ' . self::rp($i['sisa']) . ($i['denda'] > 0 ? ' (termasuk denda ' . self::rp($i['denda']) . ')' : '');
+        } else {
+            $baris[] = 'Tidak ada pinjaman aktif.';
+        }
+
+        return implode("\n", $baris);
+    }
+
+    // ----- Mengisi template -----
+
+    // Peta tanda => isi untuk satu anggota. $umum: koperasi, bulan, tahun, tanggal.
+    public static function peta(string $jenis, array $i, array $umum): array
+    {
+        $dasar = ['{nama}' => $i['nama'], '{koperasi}' => $umum['koperasi']];
+
+        if ($jenis === 'shu') {
+            return $dasar + [
+                '{tahun}'          => (string) $umum['tahun'],
+                '{rincian}'        => self::rincianShu($i['wajib'], $i['jasa'], $i['shr'], $i['shu'], (int) $umum['tahun']),
+                '{simpanan_wajib}' => self::rp($i['wajib']),
+                '{jasa_pinjaman}'  => self::rp($i['jasa']),
+                '{shr}'            => self::rp($i['shr']),
+                '{shu}'            => self::rp($i['shu']),
+            ];
+        }
+
+        if ($jenis === 'ringkasan') {
+            return $dasar + [
+                '{tanggal}'       => $umum['tanggal'],
+                '{rincian}'       => self::rincianRingkasan($i, $umum['tanggal']),
+                '{pokok}'         => self::rp($i['pokok']),
+                '{wajib}'         => self::rp($i['wajib']),
+                '{shr}'           => self::rp($i['shr']),
+                '{lainnya}'       => self::rp($i['sukarela']),
+                '{simpanan}'      => self::rp($i['simpanan']),
+                '{sisa_pinjaman}' => self::rp($i['sisa']),
+            ];
+        }
+
+        return $dasar + [
+            '{bulan}'   => $umum['bulan'],
+            '{rincian}' => self::rincian($i['cicilan'], $i['denda'], $i['wajib'], $umum['bulan']),
+            '{cicilan}' => self::rp($i['cicilan']),
+            '{denda}'   => self::rp($i['denda']),
+            '{wajib}'   => self::rp($i['wajib']),
+            '{total}'   => self::rp($i['total']),
+        ];
+    }
+
+    // Mengisi tanda di template. Tanda yang tidak dikenal dibiarkan apa adanya.
+    public static function isiPesan(string $jenis, string $template, array $item, array $umum): string
+    {
+        $isi = strtr(str_replace(["\r\n", "\r"], "\n", $template), self::peta($jenis, $item, $umum));
 
         return trim($isi);
     }
@@ -104,10 +210,12 @@ class Pengingat
         return 'https://wa.me/' . $nomor . '?text=' . rawurlencode($pesan);
     }
 
-    // Menggabungkan tagihan cicilan dan simpanan wajib per anggota.
+    // ----- Menyusun daftar anggota -----
+
+    // Pengingat tagihan.
     //   $cicilan : [id => ['jumlah' => .., 'denda' => .., 'terlambat' => bool, 'pinjaman' => n]]
     //   $wajib   : [id => nominal]
-    //   $pengguna: [id => ['nama' => .., 'no_hp' => ..]]  (hanya anggota yang boleh diingatkan)
+    //   $pengguna: [id => ['nama' => .., 'no_hp' => ..]]
     // Hasil: yang terlambat dulu, lalu urut nama.
     public static function gabung(array $cicilan, array $wajib, array $pengguna): array
     {
@@ -147,11 +255,109 @@ class Pengingat
         return $hasil;
     }
 
+    // Slip SHU. $baris: [['user_id','nama','wajib','jasa','shr','shu'], ...]  $noHp: [id => no hp]
+    public static function susunShu(array $baris, array $noHp): array
+    {
+        $hasil = [];
+        foreach ($baris as $b) {
+            $hp = (string) ($noHp[$b['user_id']] ?? '');
+            $hasil[] = [
+                'user_id' => $b['user_id'], 'nama' => $b['nama'], 'no_hp' => $hp, 'nomor_wa' => self::nomorWa($hp),
+                'wajib' => (int) $b['wajib'], 'jasa' => (int) $b['jasa'], 'shr' => (int) $b['shr'], 'shu' => (int) $b['shu'],
+            ];
+        }
+
+        usort($hasil, fn ($a, $b) => strcasecmp($a['nama'], $b['nama']));
+
+        return $hasil;
+    }
+
+    // Ringkasan simpanan dan pinjaman.
+    //   $saldo   : [id => ['pokok' => .., 'wajib' => .., 'shr' => .., 'sukarela' => ..]]
+    //   $pinjaman: [id => ['tagihan' => .., 'denda' => .., 'jumlah' => n]]
+    //   $pengguna: [id => ['nama' => .., 'no_hp' => ..]]
+    public static function gabungRingkasan(array $saldo, array $pinjaman, array $pengguna): array
+    {
+        $hasil = [];
+
+        foreach ($pengguna as $id => $u) {
+            $s = $saldo[$id] ?? ['pokok' => 0, 'wajib' => 0, 'shr' => 0, 'sukarela' => 0];
+            $p = $pinjaman[$id] ?? ['tagihan' => 0, 'denda' => 0, 'jumlah' => 0];
+            $simpanan = (int) $s['pokok'] + (int) $s['wajib'] + (int) $s['shr'] + (int) $s['sukarela'];
+            $sisa = (int) $p['tagihan'] + (int) $p['denda'];
+
+            if ($simpanan === 0 && $sisa === 0) {
+                continue;
+            }
+
+            $hasil[] = [
+                'user_id' => $id, 'nama' => $u['nama'], 'no_hp' => $u['no_hp'], 'nomor_wa' => self::nomorWa($u['no_hp']),
+                'pokok' => (int) $s['pokok'], 'wajib' => (int) $s['wajib'], 'shr' => (int) $s['shr'], 'sukarela' => (int) $s['sukarela'],
+                'simpanan' => $simpanan, 'tagihan' => (int) $p['tagihan'], 'denda' => (int) $p['denda'], 'sisa' => $sisa,
+                'pinjaman' => (int) $p['jumlah'],
+            ];
+        }
+
+        usort($hasil, fn ($a, $b) => strcasecmp($a['nama'], $b['nama']));
+
+        return $hasil;
+    }
+
     // =====================================================
     //  MEMBACA DARI DATABASE
     // =====================================================
 
-    // Siapa saja yang perlu diingatkan pada tanggal $hari
+    // Daftar anggota untuk satu jenis pesan
+    public static function daftarUntuk(string $jenis, Carbon $hari, int $tahun): array
+    {
+        return match ($jenis) {
+            'shu'       => self::daftarShu($tahun),
+            'ringkasan' => self::daftarRingkasan($hari),
+            default     => self::daftar($hari),
+        };
+    }
+
+    // Slip SHU: hanya dari hasil yang sudah disimpan dan dikunci di Hitung SHU
+    public static function daftarShu(int $tahun): array
+    {
+        $baris = ShuTahunan::where('tahun', $tahun)->get();
+        if ($baris->isEmpty()) {
+            return [];
+        }
+
+        $noHp = User::whereIn('id', $baris->pluck('user_id'))->pluck('no_hp', 'id')->all();
+
+        return self::susunShu($baris->map(fn ($r) => [
+            'user_id' => $r->user_id, 'nama' => $r->nama_anggota, 'wajib' => $r->total_sim_wajib,
+            'jasa' => $r->total_jasa_pinjaman, 'shr' => $r->total_shr, 'shu' => $r->shu_diterima,
+        ])->all(), $noHp);
+    }
+
+    // Saldo simpanan semua anggota aktif dan sisa pinjaman aktifnya per hari ini
+    public static function daftarRingkasan(Carbon $hari): array
+    {
+        $saldo = Simpanan::saldoSemua();
+        $persenDenda = Penagihan::persenDenda();
+        $pinjaman = [];
+
+        foreach (PinjamanCair::where('status', 'aktif')->with('cicilan')->get() as $p) {
+            $r = Angsuran::ringkas(Penagihan::barisDari($p->cicilan->sortBy('ke')), $hari, $persenDenda);
+
+            $pinjaman[$p->user_id] ??= ['tagihan' => 0, 'denda' => 0, 'jumlah' => 0];
+            $pinjaman[$p->user_id]['tagihan'] += $r['tagihan'];
+            $pinjaman[$p->user_id]['denda'] += $r['denda'];
+            $pinjaman[$p->user_id]['jumlah']++;
+        }
+
+        $pengguna = [];
+        foreach (User::where('role', 'anggota')->where('status', 'aktif')->get(['id', 'nama_lengkap', 'no_hp']) as $u) {
+            $pengguna[$u->id] = ['nama' => $u->nama_lengkap, 'no_hp' => (string) $u->no_hp];
+        }
+
+        return self::gabungRingkasan($saldo, $pinjaman, $pengguna);
+    }
+
+    // Pengingat tagihan: siapa saja yang perlu diingatkan pada tanggal $hari
     public static function daftar(Carbon $hari): array
     {
         $akhirBulan = $hari->copy()->endOfMonth()->format('Y-m-d');

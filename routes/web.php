@@ -5,6 +5,7 @@ use App\Http\Controllers\AnggotaController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\KeuanganController;
+use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\KonfigurasiController;
 use App\Http\Controllers\NeracaController;
 use App\Http\Controllers\PembayaranController;
@@ -92,6 +93,15 @@ Route::middleware(['auth', MuatKonfigurasi::class])->group(function () {
         // Hitung SHU
         Route::get('/shu', [ShuController::class, 'index'])->name('shu.index');
         Route::post('/shu', [ShuController::class, 'simpan'])->name('shu.simpan');
+
+        // Ekspor Laporan (cetak/PDF dan Excel)
+        Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
+        Route::get('/laporan/neraca', [LaporanController::class, 'neraca'])->name('laporan.neraca');
+        Route::get('/laporan/buku-kas', [LaporanController::class, 'bukuKas'])->name('laporan.buku-kas');
+        Route::get('/laporan/simpanan', [LaporanController::class, 'simpanan'])->name('laporan.simpanan');
+        Route::get('/laporan/piutang', [LaporanController::class, 'piutang'])->name('laporan.piutang');
+        Route::get('/laporan/shu', [LaporanController::class, 'shu'])->name('laporan.shu');
+        Route::get('/laporan/pinjaman/{pinjaman}/{jenis}', [LaporanController::class, 'surat'])->name('laporan.surat');
 
         // Pengingat WhatsApp dan template pesannya
         Route::get('/pengingat-wa', [PengingatController::class, 'index'])->name('pengingat.index');
