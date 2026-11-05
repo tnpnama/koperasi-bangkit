@@ -11,6 +11,7 @@ use App\Http\Controllers\PembayaranController;
 use App\Http\Controllers\PenarikanController;
 use App\Http\Controllers\PengajuanAdminController;
 use App\Http\Controllers\PengajuanAnggotaController;
+use App\Http\Controllers\PengingatController;
 use App\Http\Controllers\PersetujuanController;
 use App\Http\Controllers\PinjamanController;
 use App\Http\Controllers\ProfilController;
@@ -91,6 +92,15 @@ Route::middleware(['auth', MuatKonfigurasi::class])->group(function () {
         // Hitung SHU
         Route::get('/shu', [ShuController::class, 'index'])->name('shu.index');
         Route::post('/shu', [ShuController::class, 'simpan'])->name('shu.simpan');
+
+        // Pengingat WhatsApp dan template pesannya
+        Route::get('/pengingat-wa', [PengingatController::class, 'index'])->name('pengingat.index');
+        Route::post('/pengingat-wa/kirim', [PengingatController::class, 'kirim'])->name('pengingat.kirim');
+        Route::get('/pengingat-wa/template/baru', [PengingatController::class, 'templateBaru'])->name('pengingat.template.baru');
+        Route::post('/pengingat-wa/template', [PengingatController::class, 'templateSimpan'])->name('pengingat.template.simpan');
+        Route::get('/pengingat-wa/template/{template}/edit', [PengingatController::class, 'templateEdit'])->name('pengingat.template.edit');
+        Route::put('/pengingat-wa/template/{template}', [PengingatController::class, 'templateUbah'])->name('pengingat.template.ubah');
+        Route::delete('/pengingat-wa/template/{template}', [PengingatController::class, 'templateHapus'])->name('pengingat.template.hapus');
 
         // Khusus SuperAdmin
         Route::middleware('role:superadmin')->group(function () {

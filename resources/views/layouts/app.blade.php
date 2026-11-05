@@ -28,7 +28,7 @@
             ['Neraca Keuangan', 'bi-bar-chart-line', 'admin.neraca.index'],
             ['Hitung SHU', 'bi-calculator', 'admin.shu.index'],
             ['Ekspor Laporan', 'bi-file-earmark-arrow-down', null],
-            ['Pengingat WhatsApp', 'bi-whatsapp', null],
+            ['Pengingat WhatsApp', 'bi-whatsapp', 'admin.pengingat.index'],
         ]],
         ['id' => 'g-master', 'judul' => 'Data Master', 'super' => true, 'item' => [
             ['Kelola Akun Pengguna', 'bi-person-gear', 'admin.akun.index'],
