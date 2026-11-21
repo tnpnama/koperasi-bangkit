@@ -19,6 +19,7 @@ use App\Http\Controllers\ProfilController;
 use App\Http\Controllers\RiwayatController;
 use App\Http\Controllers\ShuController;
 use App\Http\Controllers\SimpananController;
+use App\Http\Controllers\VerifikasiController;
 use App\Http\Middleware\MuatKonfigurasi;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -27,7 +28,13 @@ Route::get('/', fn () => redirect()->route('dashboard'));
 
 Route::middleware(['guest', MuatKonfigurasi::class])->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-    Route::post('/login', [AuthController::class, 'login'])->name('login.proses');
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:20,1')->name('login.proses');
+
+    // Langkah kedua login: kode 6 angka dari email
+    Route::get('/verifikasi', [VerifikasiController::class, 'tampil'])->name('verifikasi.tampil');
+    Route::post('/verifikasi', [VerifikasiController::class, 'periksa'])->middleware('throttle:20,1')->name('verifikasi.periksa');
+    Route::post('/verifikasi/kirim-ulang', [VerifikasiController::class, 'kirimUlang'])->middleware('throttle:10,1')->name('verifikasi.kirim-ulang');
+    Route::get('/verifikasi/batal', [VerifikasiController::class, 'batal'])->name('verifikasi.batal');
 });
 
 Route::middleware(['auth', MuatKonfigurasi::class])->group(function () {
@@ -123,6 +130,7 @@ Route::middleware(['auth', MuatKonfigurasi::class])->group(function () {
             Route::get('/akun', [AkunController::class, 'index'])->name('akun.index');
             Route::post('/akun/{akun}/jadikan-admin', [AkunController::class, 'jadikanAdmin'])->name('akun.jadikan');
             Route::post('/akun/{akun}/copot-admin', [AkunController::class, 'copotAdmin'])->name('akun.copot');
+            Route::post('/akun/{akun}/email', [AkunController::class, 'ubahEmail'])->name('akun.email');
 
             // Konfigurasi Sistem
             Route::get('/konfigurasi', [KonfigurasiController::class, 'index'])->name('konfigurasi.index');

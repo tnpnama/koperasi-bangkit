@@ -47,7 +47,14 @@
             <label class="form-label fw-bold small">No. HP (WhatsApp)</label>
             <input type="text" name="no_hp" class="form-control"
                    value="{{ old('no_hp', $anggota->no_hp) }}" placeholder="08xxxxxxxxxx">
-            <div class="form-text">Dipakai sebagai password awal, dan untuk OTP WhatsApp nanti.</div>
+            <div class="form-text">Dipakai sebagai password awal dan untuk pesan WhatsApp dari koperasi.</div>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label fw-bold small">Email</label>
+            <input type="email" name="email" class="form-control"
+                   value="{{ old('email', $anggota->email) }}" placeholder="nama@gmail.com">
+            <div class="form-text">Kode verifikasi login dikirim ke email ini. Kalau dikosongkan, akun ini masuk tanpa kode.</div>
         </div>
 
         <div class="mb-3">

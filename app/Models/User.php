@@ -13,6 +13,7 @@ class User extends Authenticatable
         'username',
         'nip',
         'no_hp',
+        'email',
         'jabatan',
         'role',
         'is_admin',
@@ -42,6 +43,12 @@ class User extends Authenticatable
     public function isAdmin(): bool
     {
         return $this->isSuperadmin() || $this->is_admin;
+    }
+
+    // Akun yang punya email memakai verifikasi login 2 langkah
+    public function punyaEmail(): bool
+    {
+        return filled($this->email);
     }
 
     public function isAktif(): bool

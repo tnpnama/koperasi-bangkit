@@ -29,6 +29,19 @@
                 <tr><th>Username</th><td>{{ $anggota->username }}</td></tr>
                 <tr><th>NIP</th><td>{{ $anggota->nip ?: '-' }}</td></tr>
                 <tr><th>No. HP (WA)</th><td>{{ $anggota->no_hp }}</td></tr>
+                <tr><th>Email</th><td>{{ $anggota->email ?: '-' }}</td></tr>
+                <tr>
+                    <th>Verifikasi Login</th>
+                    <td>
+                        @if ($anggota->punyaEmail())
+                            <span class="pill pill-lunas">Aktif</span>
+                            <span class="text-muted small">kode dikirim ke email saat masuk</span>
+                        @else
+                            <span class="pill pill-abu">Belum aktif</span>
+                            <span class="text-muted small">isi email di Edit Data</span>
+                        @endif
+                    </td>
+                </tr>
                 <tr><th>Jabatan</th><td>{{ $anggota->jabatan }}</td></tr>
                 <tr><th>Hak Akses</th><td>{{ $anggota->is_admin ? 'Admin (pengurus)' : 'Anggota' }}</td></tr>
                 <tr>
