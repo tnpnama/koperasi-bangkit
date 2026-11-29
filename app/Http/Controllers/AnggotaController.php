@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Models\UserLog;
+use App\Support\Verifikasi;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -94,6 +95,7 @@ class AnggotaController extends Controller
             'username'     => 'Username',
             'nip'          => 'NIP',
             'no_hp'        => 'No. HP',
+            'email'        => 'Email',
             'jabatan'      => 'Jabatan',
         ];
         $perubahan = [];
@@ -105,6 +107,9 @@ class AnggotaController extends Controller
             }
         }
 
+        // Email diganti: perangkat tepercaya dan kode lama tidak berlaku lagi
+        $emailBerubah = (string) $anggota->email !== (string) ($data['email'] ?? '');
+
         $anggota->fill($data);
 
         $resetPw = $request->boolean('reset_password');
@@ -112,6 +117,10 @@ class AnggotaController extends Controller
             $anggota->setPasswordBaru($data['no_hp']);
         }
         $anggota->save();
+
+        if ($emailBerubah) {
+            Verifikasi::cabutSemua($anggota);
+        }
 
         if ($perubahan) {
             $this->catat($anggota, 'Data diubah', implode('; ', $perubahan));
@@ -191,11 +200,16 @@ class AnggotaController extends Controller
         // Buang spasi/strip dari No. HP, sisakan angka saja
         $request->merge(['no_hp' => preg_replace('/\D+/', '', (string) $request->input('no_hp'))]);
 
+        // Email: huruf kecil, dan kosong dianggap tidak diisi
+        $email = strtolower(trim((string) $request->input('email')));
+        $request->merge(['email' => $email === '' ? null : $email]);
+
         return $request->validate([
             'nama_lengkap' => ['required', 'string', 'max:255'],
             'username'     => ['required', 'string', 'max:255', Rule::unique('users', 'username')->ignore($anggota?->id)],
             'nip'          => ['nullable', 'string', 'max:30'],
             'no_hp'        => ['required', 'digits_between:9,15'],
+            'email'        => ['nullable', 'email', 'max:255'],
             'jabatan'      => ['required', Rule::in(config('koperasi.jabatan'))],
         ], [
             'nama_lengkap.required' => 'Nama lengkap wajib diisi.',
@@ -203,6 +217,7 @@ class AnggotaController extends Controller
             'username.unique'       => 'Username ini sudah dipakai akun lain.',
             'no_hp.required'        => 'No. HP wajib diisi.',
             'no_hp.digits_between'  => 'No. HP harus berupa angka, 9 sampai 15 digit.',
+            'email.email'           => 'Format email belum benar. Contoh: nama@gmail.com',
             'jabatan.required'      => 'Jabatan wajib dipilih.',
             'jabatan.in'            => 'Jabatan yang dipilih tidak valid.',
         ]);

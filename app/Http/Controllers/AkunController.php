@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Models\UserLog;
+use App\Support\Verifikasi;
 use Illuminate\Http\Request;
 
 class AkunController extends Controller
@@ -36,6 +37,12 @@ class AkunController extends Controller
             $query->where('status', $status);
         }
 
+        // Akun yang belum punya email (login tanpa kode)
+        $kosongEmail = fn ($q) => $q->whereNull('email')->orWhere('email', '');
+        if ($request->input('email') === 'kosong') {
+            $query->where($kosongEmail);
+        }
+
         // Urutan: SuperAdmin, lalu Admin, lalu anggota biasa (A-Z)
         $akun = $query
             ->orderByRaw("role = 'superadmin' desc")
@@ -50,7 +57,9 @@ class AkunController extends Controller
             'anggota'    => User::where('role', 'anggota')->count(),
         ];
 
-        return view('akun.index', compact('akun', 'jumlah'));
+        $tanpaEmail = User::where('status', 'aktif')->where($kosongEmail)->count();
+
+        return view('akun.index', compact('akun', 'jumlah', 'tanpaEmail'));
     }
 
     // ===== Jadikan Admin =====
@@ -92,6 +101,31 @@ class AkunController extends Controller
         $this->catat($akun, 'Status Admin dicopot', $keterangan);
 
         return back()->with('sukses', "Status Admin {$akun->nama_lengkap} sudah dicopot.");
+    }
+
+    // ===== Email akun SuperAdmin (akun SuperAdmin tidak punya halaman edit lain) =====
+    public function ubahEmail(Request $request, User $akun)
+    {
+        abort_if($akun->role !== 'superadmin', 404);
+
+        $request->merge(['email' => strtolower(trim((string) $request->input('email')))]);
+        $data = $request->validate(['email' => ['required', 'email', 'max:255']], [
+            'email.required' => 'Email wajib diisi.',
+            'email.email'    => 'Format email belum benar. Contoh: nama@gmail.com',
+        ]);
+
+        $lama = (string) $akun->email;
+        if ($lama === $data['email']) {
+            return back()->with('sukses', 'Email tidak berubah.');
+        }
+
+        $akun->email = $data['email'];
+        $akun->save();
+        Verifikasi::cabutSemua($akun);
+
+        $this->catat($akun, 'Email diubah', "Email: \"{$lama}\" → \"{$data['email']}\"");
+
+        return back()->with('sukses', "Email {$akun->nama_lengkap} tersimpan. Mulai login berikutnya, kode dikirim ke email ini.");
     }
 
     // ===== Bantuan =====

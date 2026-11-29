@@ -12,6 +12,16 @@
 
 @if (session('sukses')) <div class="alert alert-success py-2">{{ session('sukses') }}</div> @endif
 @if (session('error')) <div class="alert alert-danger py-2">{{ session('error') }}</div> @endif
+@if ($errors->any()) <div class="alert alert-danger py-2">{{ $errors->first() }}</div> @endif
+
+@if ($tanpaEmail > 0)
+    <div class="alert alert-warning py-2">
+        <i class="bi bi-envelope-exclamation"></i>
+        <strong>{{ $tanpaEmail }} akun aktif belum punya email</strong>, jadi masuk tanpa kode verifikasi.
+        <a href="{{ route('admin.akun.index', ['email' => 'kosong']) }}">Tampilkan akunnya</a>.
+        Email diisi lewat Edit Data anggota, atau tombol Atur Email untuk SuperAdmin.
+    </div>
+@endif
 
 {{-- ===== 3 kartu jumlah ===== --}}
 <div class="row g-3 mb-3">
@@ -63,7 +73,7 @@
     </div>
     <div class="col-12 col-md-auto d-flex gap-2">
         <button type="submit" class="btn btn-outline-dark"><i class="bi bi-search"></i> Terapkan</button>
-        @if (request('cari') || request('role') || request('status'))
+        @if (request('cari') || request('role') || request('status') || request('email'))
             <a href="{{ route('admin.akun.index') }}" class="btn btn-outline-secondary">Reset</a>
         @endif
     </div>
@@ -76,7 +86,7 @@
     <div class="table-responsive">
         <table class="table tabel-dash table-hover">
             <thead>
-                <tr><th>No</th><th>Nama</th><th>Username</th><th>Role</th><th>Status</th><th>Aksi</th></tr>
+                <tr><th>No</th><th>Nama</th><th>Username</th><th>Email</th><th>Role</th><th>Status</th><th>Aksi</th></tr>
             </thead>
             <tbody>
                 @forelse ($akun as $i => $a)
@@ -87,6 +97,7 @@
                             <div class="text-muted small">{{ $a->jabatan }}</div>
                         </td>
                         <td>{{ $a->username }}</td>
+                        <td class="small">{!! $a->email ? e($a->email) : '<span class="text-muted">belum diisi</span>' !!}</td>
                         <td>
                             @if ($a->role === 'superadmin')
                                 <span class="badge text-bg-dark">SuperAdmin</span>
@@ -104,6 +115,11 @@
                         <td class="text-nowrap">
                             @if ($a->role === 'superadmin')
                                 <span class="text-muted small"><i class="bi bi-lock-fill"></i> Akun dilindungi</span>
+                                <button type="button" class="btn btn-outline-dark btn-mini ms-1"
+                                        data-bs-toggle="modal" data-bs-target="#modalEmail"
+                                        data-url="{{ route('admin.akun.email', $a) }}"
+                                        data-nama="{{ $a->nama_lengkap }}"
+                                        data-email="{{ $a->email }}">Atur Email</button>
                             @else
                                 <a href="{{ route('admin.anggota.show', $a) }}" class="btn btn-outline-dark btn-mini">Detail</a>
 
@@ -132,7 +148,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6" class="text-center text-muted py-4">Tidak ada akun yang cocok.</td></tr>
+                    <tr><td colspan="7" class="text-center text-muted py-4">Tidak ada akun yang cocok.</td></tr>
                 @endforelse
             </tbody>
         </table>
@@ -169,7 +185,37 @@
     </div>
 </div>
 
+{{-- ===== Jendela atur email SuperAdmin ===== --}}
+<div class="modal fade" id="modalEmail" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="POST" id="formEmail" class="modal-content">
+            @csrf
+            <div class="modal-header">
+                <h5 class="modal-title">Atur Email SuperAdmin</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-3">Kode verifikasi login untuk <strong id="namaEmail"></strong> akan dikirim ke email ini.</p>
+                <label class="form-label fw-bold small">Email</label>
+                <input type="email" name="email" id="isianEmail" class="form-control" placeholder="nama@gmail.com" required>
+                <div class="form-text">Pastikan email ini benar-benar bisa dibuka oleh orangnya. Setelah email diisi, SuperAdmin ini wajib memasukkan kode setiap kali masuk dari perangkat baru.</div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-dark" data-bs-dismiss="modal">Batal</button>
+                <button type="submit" class="tb tb-ungu">Simpan Email</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
+    document.getElementById('modalEmail').addEventListener('show.bs.modal', function (e) {
+        var t = e.relatedTarget;
+        document.getElementById('formEmail').action = t.dataset.url;
+        document.getElementById('namaEmail').textContent = t.dataset.nama;
+        document.getElementById('isianEmail').value = t.dataset.email || '';
+    });
+
     document.getElementById('modalAdmin').addEventListener('show.bs.modal', function (e) {
         var t = e.relatedTarget;
         document.getElementById('formAdmin').action = t.dataset.url;

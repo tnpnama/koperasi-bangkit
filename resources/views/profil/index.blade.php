@@ -5,12 +5,13 @@
 
 @section('content')
 @php
-    $peran = $u->is_admin ? 'Anggota (Admin)' : 'Anggota';
+    $peran = $u->is_admin ? 'Admin' : 'Anggota';
     $baris = [
         ['Nama lengkap', $u->nama_lengkap],
         ['Username', $u->username],
         ['NIP', $u->nip ?: '-'],
         ['No. HP', $u->no_hp],
+        ['Email', $u->email ?: 'Belum diisi'],
         ['Jabatan', $u->jabatan],
         ['Peran', $peran],
         ['Status akun', $u->status === 'aktif' ? 'Aktif' : 'Nonaktif'],
@@ -35,7 +36,14 @@
                 <div class="info-baris"><span>{{ $label }}</span><span>{{ $isi }}</span></div>
             @endforeach
             <div class="form-text mt-3">
-                Data ini hanya bisa dilihat. Untuk mengubah No. HP atau data lain, hubungi Admin koperasi.
+                Data ini hanya bisa dilihat. Untuk mengubah No. HP, email, atau data lain, hubungi Admin koperasi.
+            </div>
+            <div class="form-text mt-2">
+                @if ($u->punyaEmail())
+                    <i class="bi bi-shield-check"></i> Saat masuk dari perangkat baru, kode verifikasi dikirim ke email di atas.
+                @else
+                    <i class="bi bi-shield-exclamation"></i> Email belum diisi, jadi akun ini masuk tanpa kode verifikasi. Minta Admin mengisinya.
+                @endif
             </div>
         </div>
     </div>
