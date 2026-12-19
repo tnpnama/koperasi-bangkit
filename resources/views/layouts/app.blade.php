@@ -48,6 +48,15 @@
     ];
 
     $menu = $modeAnggota ? $menuAnggota : $menuAdmin;
+
+    // Angka kecil di samping menu (dihitung di AppServiceProvider)
+    $perluReview = $perluReview ?? 0;
+    $perluSetuju = $perluSetuju ?? 0;
+    $badgeMenu = [
+        'admin.pengajuan.index'   => $perluReview,
+        'admin.persetujuan.index' => $perluSetuju,
+    ];
+    $totalNotif = $perluReview + $perluSetuju;
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -68,34 +77,73 @@
             --hijau: #3ea56b;
             --garis: #d6d6e2;
         }
+        :root { --lebar-sb: 260px; }
         body { background: #f7f7fb; }
 
-        /* ===== Sidebar ===== */
-        .sidebar { width: 260px; background: var(--nila); color: #fff; height: 100vh; position: fixed; top: 0; left: 0; overflow-y: auto; }
-        .brand { background: var(--ungu); height: 76px; padding: 0 16px; display: flex; align-items: center; gap: 10px; }
+        /* ===== Sidebar =====
+           Tiga bagian: header (tetap) - daftar menu (satu-satunya yang di-scroll) - footer profil + keluar (tetap) */
+        .sidebar { width: var(--lebar-sb); background: var(--nila); color: #fff; height: 100vh; position: fixed; top: 0; left: 0; display: flex; flex-direction: column; transition: width .22s ease; z-index: 1030; }
+        .brand { flex: none; overflow: hidden; background: var(--ungu); height: 76px; padding: 0 16px; display: flex; align-items: center; gap: 10px; }
+
+        /* Area menu: scrollbar tipis, baru terlihat saat kursor di atas sidebar.
+           Bayangan di tepi atas/bawah muncul hanya jika masih ada menu yang tersembunyi. */
+        .menu-scroll {
+            flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; padding: 6px 0;
+            scrollbar-width: thin; scrollbar-color: transparent transparent;
+            background-color: var(--nila);
+            background-image:
+                linear-gradient(var(--nila) 30%, rgba(41,48,106,0)),
+                linear-gradient(rgba(41,48,106,0), var(--nila) 70%),
+                radial-gradient(farthest-side at 50% 0, rgba(0,0,0,.4), rgba(0,0,0,0)),
+                radial-gradient(farthest-side at 50% 100%, rgba(0,0,0,.4), rgba(0,0,0,0));
+            background-position: center top, center bottom, center top, center bottom;
+            background-repeat: no-repeat;
+            background-size: 100% 40px, 100% 40px, 100% 14px, 100% 14px;
+            background-attachment: local, local, scroll, scroll;
+        }
+        .sidebar:hover .menu-scroll { scrollbar-color: rgba(255,255,255,.35) transparent; }
+        @supports not (scrollbar-color: auto) {
+            .menu-scroll::-webkit-scrollbar { width: 6px; }
+            .menu-scroll::-webkit-scrollbar-thumb { background: transparent; border-radius: 3px; }
+            .sidebar:hover .menu-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,.35); }
+        }
+
+        .sb-foot { flex: none; padding: 12px; border-top: 1px solid rgba(255,255,255,.15); background: rgba(0,0,0,.14); }
+        .profil-sb { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+        .profil-sb .avatar { width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.3); display: flex; align-items: center; justify-content: center; font-size: 1.25rem; flex: none; }
+        .profil-sb .teks { min-width: 0; line-height: 1.25; font-size: 14px; }
+        .profil-sb .teks strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .profil-sb .teks span { font-size: 12px; opacity: .8; }
         .brand .logo { width: 48px; height: 48px; border-radius: 8px; background: rgba(255,255,255,.18); display: flex; align-items: center; justify-content: center; font-size: 11px; flex-shrink: 0; overflow: hidden; }
         .brand .logo img { width: 100%; height: 100%; object-fit: contain; }
         .brand .nama { color: var(--kuning); font-weight: 700; line-height: 1.15; }
         .brand .sekolah { color: #5ec8ff; font-size: 14px; }
 
-        .menu-head { width: 100%; background: none; border: 0; color: #fff; font-weight: 700; text-transform: uppercase; font-size: 13px; letter-spacing: .3px; padding: 11px 16px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
-        .menu-head .bi-chevron-down { transition: transform .2s; font-size: 12px; }
-        .menu-head.collapsed .bi-chevron-down { transform: rotate(-90deg); }
-        .menu-item { display: flex; align-items: center; gap: 10px; margin: 2px 10px; padding: 8px 12px; border-radius: 10px; color: #fff; text-decoration: none; font-size: 14px; }
+        .menu-label { color: rgba(255,255,255,.55); font-weight: 600; text-transform: uppercase; font-size: 11px; letter-spacing: .9px; padding: 16px 20px 6px; white-space: nowrap; }
+        .menu-item { position: relative; display: flex; align-items: center; gap: 10px; margin: 2px 10px; padding: 8px 12px; border-radius: 10px; color: #fff; text-decoration: none; font-size: 14px; }
         .menu-item:hover { background: rgba(255,255,255,.12); color: #fff; }
         .menu-item.active { background: rgba(255,198,26,.25); color: var(--kuning); font-weight: 600; }
+        .menu-item.active::before { content: ''; position: absolute; left: -10px; top: 7px; bottom: 7px; width: 4px; border-radius: 0 4px 4px 0; background: var(--kuning); }
+        .menu-item:focus-visible, .btn-keluar:focus-visible, .tombol-menu:focus-visible, .tombol-notif:focus-visible { outline: 2px solid var(--kuning); outline-offset: 2px; }
+        .badge-menu { margin-left: auto; font-style: normal; font-weight: 700; font-size: 11px; line-height: 1; min-width: 20px; padding: 4px 6px; border-radius: 999px; background: #e04848; color: #fff; text-align: center; }
         .menu-item.soon { opacity: .55; cursor: not-allowed; }
-        .menu-item .bi { width: 20px; text-align: center; }
-        .btn-keluar { margin: 14px 16px 24px; width: calc(100% - 32px); }
+        .menu-item .bi { width: 20px; text-align: center; flex: none; }
+        .menu-item span { white-space: nowrap; }
+        .btn-keluar { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; }
 
         /* ===== Bagian kanan ===== */
-        .content { margin-left: 260px; min-height: 100vh; display: flex; flex-direction: column; }
-        .topbar { background: linear-gradient(90deg, var(--ungu), #a63a96); color: #fff; height: 76px; padding: 0 24px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 6px rgba(0,0,0,.2); }
+        .content { margin-left: var(--lebar-sb); min-height: 100vh; display: flex; flex-direction: column; transition: margin-left .22s ease; }
+        .topbar { position: sticky; top: 0; z-index: 1020; background: linear-gradient(90deg, var(--ungu), #a63a96); color: #fff; height: 76px; padding: 0 24px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 6px rgba(0,0,0,.2); }
+        .tombol-notif { position: relative; background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.3); color: #fff; border-radius: 8px; width: 42px; height: 42px; font-size: 1.2rem; display: flex; align-items: center; justify-content: center; }
+        .tombol-notif:hover, .tombol-notif.show { background: rgba(255,255,255,.28); color: #fff; }
+        .tombol-notif .angka { position: absolute; top: -6px; right: -6px; min-width: 20px; padding: 3px 5px; border-radius: 999px; background: #e04848; color: #fff; font-size: 11px; font-weight: 700; line-height: 1; border: 2px solid #8a3a8e; }
+        .dd-notif { min-width: 280px; border-radius: 12px; padding: 6px; font-size: 14px; }
+        .dd-notif .dropdown-header { font-weight: 600; color: #111; font-size: 14px; }
+        .dd-notif .dropdown-item { border-radius: 8px; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 10px; }
+        .dd-notif .dropdown-item b { background: #e04848; color: #fff; border-radius: 999px; font-size: 12px; padding: 2px 8px; }
+        .dd-notif .kosong { padding: 10px; color: #666; }
         .topbar h4 { margin: 0; font-weight: 700; }
         .topbar small { opacity: .9; }
-        .userbox { background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.3); border-radius: 10px; padding: 6px 14px; display: flex; align-items: center; gap: 10px; }
-        .userbox .bi { font-size: 1.8rem; }
-        .userbox .teks { line-height: 1.2; font-size: 14px; }
         main { padding: 20px 24px; flex: 1; }
         .footer-app { text-align: center; font-size: 12px; color: #555; padding: 10px; }
 
@@ -132,21 +180,45 @@
         .tb-hijau:hover { color: #1e9e4a; }
         .tb-gelap { background: var(--ungu-tua); }
 
-        .tombol-menu { display: none; background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.3); color: #fff; border-radius: 8px; padding: 2px 10px; font-size: 1.5rem; margin-right: 12px; }
+        .tombol-menu { background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.3); color: #fff; border-radius: 8px; padding: 2px 10px; font-size: 1.5rem; margin-right: 14px; line-height: 1.3; }
+        .tombol-menu:hover { background: rgba(255,255,255,.28); }
         .lapisan { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 1040; }
 
+        /* ===== Desktop: sidebar menciut jadi ikon saja ===== */
+        @media (min-width: 992px) {
+            html.sb-mini { --lebar-sb: 72px; }
+            html.sb-mini .brand { padding: 0; justify-content: center; }
+            html.sb-mini .brand .teks-brand,
+            html.sb-mini .menu-label,
+            html.sb-mini .menu-item span,
+            html.sb-mini .profil-sb .teks,
+            html.sb-mini .btn-keluar span { display: none; }
+            /* antar grup diberi garis pemisah tipis */
+            html.sb-mini .menu-group + .menu-group::before { content: ''; display: block; height: 1px; margin: 8px 16px; background: rgba(255,255,255,.2); }
+            html.sb-mini .menu-item.active::before { left: -12px; }
+            html.sb-mini .badge-menu { position: absolute; top: 3px; right: 6px; margin: 0; min-width: 16px; padding: 3px 4px; font-size: 10px; }
+            html.sb-mini .menu-item { justify-content: center; margin: 2px 12px; padding: 10px 0; }
+            html.sb-mini .menu-item .bi { font-size: 1.15rem; width: auto; }
+            html.sb-mini .sb-foot { padding: 12px 10px; }
+            html.sb-mini .profil-sb { justify-content: center; }
+        }
+
+        /* ===== HP / tablet: sidebar jadi panel geser ===== */
         @media (max-width: 991px) {
             .sidebar { transform: translateX(-100%); transition: transform .25s; z-index: 1050; }
             .sidebar.terbuka { transform: translateX(0); }
             .lapisan.terbuka { display: block; }
             .content { margin-left: 0; }
-            .tombol-menu { display: inline-block; }
             .topbar { padding: 0 14px; }
         }
         @media (max-width: 575px) {
-            .userbox .teks, .topbar small { display: none; }
+            .topbar small { display: none; }
         }
     </style>
+    <script>
+        // Pasang status sidebar (ikon saja / penuh) sebelum halaman digambar, supaya tidak berkedip
+        try { if (localStorage.getItem('sidebar_mini') === '1') document.documentElement.classList.add('sb-mini'); } catch (e) {}
+    </script>
 </head>
 <body>
 
@@ -161,33 +233,29 @@
                 Logo
             @endif
         </div>
-        <div>
+        <div class="teks-brand">
             <div class="nama">{{ config('koperasi.nama_singkat', 'Koperasi Bangkit') }}</div>
             <div class="sekolah">{{ config('koperasi.sekolah', 'SMKN 1 Rajadesa') }}</div>
         </div>
     </div>
 
+    <nav class="menu-scroll" id="menuScroll">
     @foreach ($menu as $grup)
         @continue(($grup['super'] ?? false) && ! $u->isSuperadmin())
-        @php
-            $grupAktif = collect($grup['item'])->contains(fn ($i) => $i[2] && request()->routeIs($i[2], str_replace('.index', '.*', $i[2])));
-        @endphp
 
-        <button type="button" class="menu-head" data-bs-toggle="collapse"
-                data-bs-target="#{{ $grup['id'] }}" aria-expanded="true">
-            <span>{{ $grup['judul'] }}</span>
-            <i class="bi bi-chevron-down"></i>
-        </button>
-
-        <div id="{{ $grup['id'] }}" class="collapse show menu-group" data-aktif="{{ $grupAktif ? '1' : '0' }}">
+        <div class="menu-group" id="{{ $grup['id'] }}">
+            <div class="menu-label">{{ $grup['judul'] }}</div>
             @foreach ($grup['item'] as $item)
                 @continue(($item[3] ?? false) && ! $u->isSuperadmin())
                 @if ($item[2])
-                    <a class="menu-item {{ request()->routeIs($item[2], str_replace('.index', '.*', $item[2])) ? 'active' : '' }}" href="{{ route($item[2]) }}">
+                    <a class="menu-item {{ request()->routeIs($item[2], str_replace('.index', '.*', $item[2])) ? 'active' : '' }}" href="{{ route($item[2]) }}" data-label="{{ $item[0] }}">
                         <i class="bi {{ $item[1] }}"></i><span>{{ $item[0] }}</span>
+                        @if (($badgeMenu[$item[2]] ?? 0) > 0)
+                            <em class="badge-menu">{{ $badgeMenu[$item[2]] }}</em>
+                        @endif
                     </a>
                 @else
-                    <a class="menu-item soon" href="#" onclick="return false;" title="Belum tersedia">
+                    <a class="menu-item soon" href="#" onclick="return false;" data-label="{{ $item[0] }} (belum tersedia)">
                         <i class="bi {{ $item[1] }}"></i><span>{{ $item[0] }}</span>
                     </a>
                 @endif
@@ -199,41 +267,70 @@
     @if ($u->is_admin && $u->role === 'anggota')
         <div class="mt-2 border-top border-light border-opacity-25 pt-2">
             @if ($modeAnggota)
-                <a class="menu-item" href="{{ route('admin.dashboard') }}">
+                <a class="menu-item" href="{{ route('admin.dashboard') }}" data-label="Kembali ke Menu Admin">
                     <i class="bi bi-arrow-left-right"></i><span>Kembali ke Menu Admin</span>
                 </a>
             @else
-                <a class="menu-item" href="{{ route('anggota.dashboard') }}">
+                <a class="menu-item" href="{{ route('anggota.dashboard') }}" data-label="Beralih ke Menu Anggota">
                     <i class="bi bi-arrow-left-right"></i><span>Beralih ke Menu Anggota</span>
                 </a>
             @endif
         </div>
     @endif
+    </nav>
 
-    <form method="POST" action="{{ route('logout') }}">
-        @csrf
-        <button type="submit" class="btn btn-outline-light btn-sm btn-keluar">
-            <i class="bi bi-box-arrow-right"></i> Keluar
-        </button>
-    </form>
+    {{-- Footer tetap: profil + tombol keluar tidak ikut ter-scroll --}}
+    <div class="sb-foot">
+        <div class="profil-sb" data-label="{{ $u->nama_lengkap }} · {{ $labelRole }}">
+            <div class="avatar"><i class="bi bi-person-badge"></i></div>
+            <div class="teks">
+                <strong>{{ $u->nama_lengkap }}</strong>
+                <span>{{ $labelRole }}</span>
+            </div>
+        </div>
+        <form method="POST" action="{{ route('logout') }}">
+            @csrf
+            <button type="submit" class="btn btn-outline-light btn-sm btn-keluar" data-label="Keluar">
+                <i class="bi bi-box-arrow-right"></i> <span>Keluar</span>
+            </button>
+        </form>
+    </div>
 </aside>
 
 <div class="content">
     <div class="topbar">
         <div class="d-flex align-items-center">
-            <button type="button" class="tombol-menu" id="tombolMenu"><i class="bi bi-list"></i></button>
+            <button type="button" class="tombol-menu" id="tombolMenu" aria-label="Sembunyikan / tampilkan menu" title="Sembunyikan / tampilkan menu"><i class="bi bi-list"></i></button>
             <div>
                 <h4>@yield('title')</h4>
                 <small>@yield('subtitle')</small>
             </div>
         </div>
-        <div class="userbox">
-            <i class="bi bi-person-badge"></i>
-            <div class="teks">
-                <strong>{{ $u->nama_lengkap }}</strong><br>
-                {{ $labelRole }}
+
+        @unless ($modeAnggota)
+            <div class="dropdown">
+                <button type="button" class="tombol-notif" data-bs-toggle="dropdown" data-bs-offset="0,10" aria-expanded="false" aria-label="Pemberitahuan">
+                    <i class="bi bi-bell"></i>
+                    @if ($totalNotif > 0)<span class="angka">{{ $totalNotif }}</span>@endif
+                </button>
+                <div class="dropdown-menu dropdown-menu-end dd-notif shadow">
+                    <h6 class="dropdown-header">Perlu tindakan</h6>
+                    @if ($totalNotif === 0)
+                        <div class="kosong">Tidak ada yang menunggu. Semua sudah beres.</div>
+                    @endif
+                    @if ($perluReview > 0)
+                        <a class="dropdown-item" href="{{ route('admin.pengajuan.index') }}">
+                            <span>Pengajuan pinjaman perlu ditinjau</span><b>{{ $perluReview }}</b>
+                        </a>
+                    @endif
+                    @if ($perluSetuju > 0)
+                        <a class="dropdown-item" href="{{ route('admin.persetujuan.index') }}">
+                            <span>Menunggu persetujuan SuperAdmin</span><b>{{ $perluSetuju }}</b>
+                        </a>
+                    @endif
+                </div>
             </div>
-        </div>
+        @endunless
     </div>
 
     <main>
@@ -245,39 +342,42 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
-    // Mengingat grup menu mana yang dibuka/ditutup
-    document.querySelectorAll('.menu-group').forEach(function (el) {
-        var kunci = 'menu_' + el.id;
-        var tombol = document.querySelector('[data-bs-target="#' + el.id + '"]');
-
-        try {
-            // Grup yang berisi halaman aktif tidak ikut ditutup
-            if (localStorage.getItem(kunci) === 'tutup' && el.dataset.aktif !== '1') {
-                el.classList.remove('show');
-                tombol.classList.add('collapsed');
-                tombol.setAttribute('aria-expanded', 'false');
-            }
-        } catch (e) {}
-
-        el.addEventListener('hide.bs.collapse', function () {
-            try { localStorage.setItem(kunci, 'tutup'); } catch (e) {}
-        });
-        el.addEventListener('show.bs.collapse', function () {
-            try { localStorage.setItem(kunci, 'buka'); } catch (e) {}
-        });
-    });
-</script>
-<script>
     var sb = document.getElementById('sidebar');
     var lp = document.getElementById('lapisan');
+    var html = document.documentElement;
+    var layarLebar = window.matchMedia('(min-width: 992px)');
+
+    // Tooltip nama menu: hanya aktif saat sidebar menciut jadi ikon
+    var tips = [];
+    document.querySelectorAll('.sidebar [data-label]').forEach(function (el) {
+        tips.push(new bootstrap.Tooltip(el, { title: el.dataset.label, placement: 'right', trigger: 'hover', container: 'body' }));
+    });
+    function aturTooltip() {
+        var mini = layarLebar.matches && html.classList.contains('sb-mini');
+        tips.forEach(function (t) { mini ? t.enable() : t.disable(); });
+    }
+    aturTooltip();
+    layarLebar.addEventListener('change', aturTooltip);
+
+    // Tombol hamburger: di desktop menciutkan sidebar, di HP membuka panel geser
     document.getElementById('tombolMenu').addEventListener('click', function () {
-        sb.classList.toggle('terbuka');
-        lp.classList.toggle('terbuka');
+        if (layarLebar.matches) {
+            var mini = html.classList.toggle('sb-mini');
+            try { localStorage.setItem('sidebar_mini', mini ? '1' : '0'); } catch (e) {}
+            aturTooltip();
+        } else {
+            sb.classList.toggle('terbuka');
+            lp.classList.toggle('terbuka');
+        }
     });
     lp.addEventListener('click', function () {
         sb.classList.remove('terbuka');
         lp.classList.remove('terbuka');
     });
+
+    // Pastikan menu yang sedang aktif terlihat di area scroll sidebar
+    var aktif = document.querySelector('.menu-item.active');
+    if (aktif) aktif.scrollIntoView({ block: 'nearest' });
 </script>
 </body>
 </html>
