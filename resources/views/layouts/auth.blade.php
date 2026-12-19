@@ -8,17 +8,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="{{ asset('css/tema.css') }}" rel="stylesheet">
     <style>
-        :root {
-            --ungu: #8a2478;
-            --ungu-tua: #6b2a7e;
-            --nila: #2f3189;
-            --tombol: #6a4fa3;
-            --tombol-hover: #5a4090;
-            --kuning: #ffc61a;
-            --biru: #3d8fd6;
-            --latar-kanan: #f9f9fb;
-        }
         body { font-family: 'Inter', system-ui, sans-serif; background: var(--latar-kanan); color: #111; }
 
         /* ---------- Panel kiri (branding) ---------- */
@@ -53,9 +44,11 @@
         .kotak-form .sapa { font-size: .95rem; margin-bottom: 32px; color: #222; }
         .kotak-form label.lbl { font-size: 1.05rem; font-weight: 500; margin-bottom: 6px; display: block; }
         .input-auth {
-            height: 58px; border: 1px solid #111; border-radius: 14px; background: #fff;
+            height: 56px; border: 1.5px solid #cfcde0; border-radius: 14px; background: #fff;
             padding: 0 18px; font-size: 1rem; width: 100%;
+            transition: border-color .15s, box-shadow .15s;
         }
+        .input-auth:hover { border-color: #a9a5c4; }
         .input-auth:focus { outline: none; border-color: var(--tombol); box-shadow: 0 0 0 4px rgba(106, 79, 163, .18); }
         .grup-sandi { position: relative; }
         .grup-sandi .input-auth { padding-right: 56px; }
@@ -65,12 +58,16 @@
         }
         .grup-sandi .mata:hover { background: #eee; }
         .tombol-auth {
-            display: block; width: 100%; height: 58px; border-radius: 14px; border: 2px solid #111;
+            display: block; width: 100%; height: 56px; border-radius: 14px; border: 0;
             background: var(--tombol); color: #fff; font-weight: 700; font-size: 1.1rem; cursor: pointer;
+            box-shadow: 0 6px 16px rgba(106, 79, 163, .3);
             transition: background .15s, transform .05s;
         }
         .tombol-auth:hover { background: var(--tombol-hover); }
         .tombol-auth:active { transform: translateY(1px); }
+        .tombol-auth:disabled { opacity: .7; cursor: wait; }
+        .kotak-form .btn-link { color: var(--tombol); font-weight: 600; text-decoration: none; }
+        .kotak-form .btn-link:hover { text-decoration: underline; }
         .tombol-auth:focus-visible { outline: 3px solid rgba(106, 79, 163, .4); outline-offset: 2px; }
         .alert-auth { border-radius: 12px; font-size: .92rem; }
         .kaki-form { text-align: center; font-size: .85rem; color: #444; margin-top: 12px; }
@@ -115,6 +112,26 @@
 
     </div>
 </div>
+<script>
+    // Form yang punya atribut data-kunci: tombolnya dikunci setelah diklik, supaya tidak terkirim dua kali
+    document.querySelectorAll('form[data-kunci]').forEach(function (f) {
+        var t = f.querySelector('.tombol-auth');
+        if (!t) return;
+        t.dataset.teks = t.textContent;
+        f.addEventListener('submit', function () {
+            t.disabled = true;
+            t.textContent = 'Memproses...';
+        });
+    });
+    // Kalau pengguna menekan tombol Kembali di browser, tombol dikembalikan seperti semula
+    window.addEventListener('pageshow', function (e) {
+        if (!e.persisted) return;
+        document.querySelectorAll('form[data-kunci] .tombol-auth').forEach(function (t) {
+            t.disabled = false;
+            t.textContent = t.dataset.teks;
+        });
+    });
+</script>
 @stack('skrip')
 </body>
 </html>

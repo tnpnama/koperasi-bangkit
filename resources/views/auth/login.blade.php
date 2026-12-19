@@ -10,23 +10,23 @@
         <div class="alert alert-danger alert-auth py-2">{{ $errors->first() }}</div>
     @endif
 
-    <form method="POST" action="{{ route('login.proses') }}">
+    <form method="POST" action="{{ route('login.proses') }}" data-kunci>
         @csrf
         <div class="mb-3">
             <label class="lbl" for="username">Username</label>
             <input type="text" id="username" name="username" value="{{ old('username') }}"
-                   class="input-auth" autocomplete="username" autofocus>
+                   class="input-auth" autocomplete="username" autofocus required>
         </div>
         <div class="mb-4">
             <label class="lbl" for="password">Password</label>
             <div class="grup-sandi">
-                <input type="password" id="password" name="password" class="input-auth" autocomplete="current-password">
+                <input type="password" id="password" name="password" class="input-auth" autocomplete="current-password" required>
                 <button type="button" class="mata" id="tombolLihat" aria-label="Tampilkan password">
                     <i class="bi bi-eye" id="ikonMata"></i>
                 </button>
             </div>
         </div>
-        <div class="px-md-5">
+        <div>
             <button type="submit" class="tombol-auth">Masuk</button>
         </div>
     </form>

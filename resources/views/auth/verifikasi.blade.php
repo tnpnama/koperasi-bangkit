@@ -9,13 +9,13 @@
     @if (session('info')) <div class="alert alert-success alert-auth py-2">{{ session('info') }}</div> @endif
     @if ($errors->any()) <div class="alert alert-danger alert-auth py-2">{{ $errors->first() }}</div> @endif
 
-    <form method="POST" action="{{ route('verifikasi.periksa') }}">
+    <form method="POST" action="{{ route('verifikasi.periksa') }}" data-kunci>
         @csrf
         <div class="mb-3">
             <label class="lbl" for="kode">Kode verifikasi</label>
             <input type="text" id="kode" name="kode" class="input-auth text-center"
                    inputmode="numeric" autocomplete="one-time-code" maxlength="10"
-                   placeholder="______" autofocus style="letter-spacing:8px;font-size:1.4rem">
+                   placeholder="______" autofocus required style="letter-spacing:8px;font-size:1.4rem">
         </div>
         <div class="form-check mb-4">
             <input class="form-check-input" type="checkbox" name="ingat" value="1" id="ingat">
@@ -24,7 +24,7 @@
                 <span class="text-muted d-block">Pilih ini hanya di ponsel atau komputer pribadi Anda.</span>
             </label>
         </div>
-        <div class="px-md-5">
+        <div>
             <button type="submit" class="tombol-auth">Verifikasi</button>
         </div>
     </form>

@@ -66,17 +66,11 @@
     <title>@yield('title') - {{ config('koperasi.nama', 'Koperasi Bangkit SMKN 1 Rajadesa') }}</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="{{ asset('css/tema.css') }}" rel="stylesheet">
     <style>
-        :root {
-            --ungu: #6d3f80;
-            --ungu-tua: #2f2145;
-            --nila: #29306a;
-            --kuning: #e6b83c;
-            --biru: #3d7db5;
-            --oranye: #e29a2e;
-            --hijau: #3ea56b;
-            --garis: #d6d6e2;
-        }
         :root { --lebar-sb: 260px; }
         body { background: #f7f7fb; }
 
@@ -92,8 +86,8 @@
             scrollbar-width: thin; scrollbar-color: transparent transparent;
             background-color: var(--nila);
             background-image:
-                linear-gradient(var(--nila) 30%, rgba(41,48,106,0)),
-                linear-gradient(rgba(41,48,106,0), var(--nila) 70%),
+                linear-gradient(var(--nila) 30%, rgba(47,49,137,0)),
+                linear-gradient(rgba(47,49,137,0), var(--nila) 70%),
                 radial-gradient(farthest-side at 50% 0, rgba(0,0,0,.4), rgba(0,0,0,0)),
                 radial-gradient(farthest-side at 50% 100%, rgba(0,0,0,.4), rgba(0,0,0,0));
             background-position: center top, center bottom, center top, center bottom;
@@ -133,10 +127,10 @@
 
         /* ===== Bagian kanan ===== */
         .content { margin-left: var(--lebar-sb); min-height: 100vh; display: flex; flex-direction: column; transition: margin-left .22s ease; }
-        .topbar { position: sticky; top: 0; z-index: 1020; background: linear-gradient(90deg, var(--ungu), #a63a96); color: #fff; height: 76px; padding: 0 24px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 6px rgba(0,0,0,.2); }
+        .topbar { position: sticky; top: 0; z-index: 1020; background: linear-gradient(90deg, var(--ungu), var(--ungu-terang)); color: #fff; height: 76px; padding: 0 24px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 6px rgba(0,0,0,.2); }
         .tombol-notif { position: relative; background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.3); color: #fff; border-radius: 8px; width: 42px; height: 42px; font-size: 1.2rem; display: flex; align-items: center; justify-content: center; }
         .tombol-notif:hover, .tombol-notif.show { background: rgba(255,255,255,.28); color: #fff; }
-        .tombol-notif .angka { position: absolute; top: -6px; right: -6px; min-width: 20px; padding: 3px 5px; border-radius: 999px; background: #e04848; color: #fff; font-size: 11px; font-weight: 700; line-height: 1; border: 2px solid #8a3a8e; }
+        .tombol-notif .angka { position: absolute; top: -6px; right: -6px; min-width: 20px; padding: 3px 5px; border-radius: 999px; background: #e04848; color: #fff; font-size: 11px; font-weight: 700; line-height: 1; border: 2px solid var(--ungu); }
         .dd-notif { min-width: 280px; border-radius: 12px; padding: 6px; font-size: 14px; }
         .dd-notif .dropdown-header { font-weight: 600; color: #111; font-size: 14px; }
         .dd-notif .dropdown-item { border-radius: 8px; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 10px; }

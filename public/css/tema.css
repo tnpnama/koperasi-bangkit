@@ -1,0 +1,19 @@
+/* Tema warna dan font. Acuan: halaman login. */
+:root {
+    --ungu: #8a2478;
+    --ungu-tua: #6b2a7e;
+    --ungu-terang: #a63a96;
+    --nila: #2f3189;
+    --tombol: #6a4fa3;
+    --tombol-hover: #5a4090;
+    --kuning: #ffc61a;
+    --biru: #3d8fd6;
+    --oranye: #e29a2e;
+    --hijau: #3ea56b;
+    --garis: #d6d6e2;
+    --latar-kanan: #f9f9fb;
+}
+
+body {
+    font-family: 'Inter', system-ui, sans-serif;
+}
