@@ -8,6 +8,7 @@
             </div>
             <div class="modal-body">
                 <p class="mb-3">Akun <strong id="namaNonaktif"></strong> tidak akan bisa login setelah dinonaktifkan. Data dan riwayatnya tetap tersimpan.</p>
+                <p class="small text-muted mb-3">Syaratnya: simpanan sudah ditarik semua, pinjaman sudah lunas, dan tidak ada yang tertunggak. Kalau belum terpenuhi, sistem akan menolak dan menjelaskan apa yang belum beres.</p>
 
                 <div class="mb-3">
                     <label class="form-label fw-bold small">Alasan</label>

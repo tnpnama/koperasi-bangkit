@@ -81,6 +81,40 @@ class Verifikasi
         return $mulai !== null && $sekarang - $mulai <= self::MASA_SESI_MENIT * 60;
     }
 
+    // Nama perangkat yang mudah dibaca dari user agent, contoh: "Chrome di Android"
+    public static function namaPerangkat(?string $userAgent): string
+    {
+        $ua = (string) $userAgent;
+        if ($ua === '') {
+            return 'Perangkat tidak dikenal';
+        }
+
+        $peramban = match (true) {
+            str_contains($ua, 'Edg')                                 => 'Edge',
+            str_contains($ua, 'OPR') || str_contains($ua, 'Opera')   => 'Opera',
+            str_contains($ua, 'Firefox')                             => 'Firefox',
+            str_contains($ua, 'Chrome') || str_contains($ua, 'CriOS') => 'Chrome',
+            str_contains($ua, 'Safari')                              => 'Safari',
+            default                                                  => null,
+        };
+
+        $sistem = match (true) {
+            str_contains($ua, 'Android')                                                  => 'Android',
+            str_contains($ua, 'iPhone') || str_contains($ua, 'iPad') || str_contains($ua, 'iPod') => 'iOS',
+            str_contains($ua, 'Windows')                                                  => 'Windows',
+            str_contains($ua, 'Mac OS X') || str_contains($ua, 'Macintosh')               => 'macOS',
+            str_contains($ua, 'CrOS')                                                     => 'ChromeOS',
+            str_contains($ua, 'Linux')                                                    => 'Linux',
+            default                                                                       => null,
+        };
+
+        if ($peramban && $sistem) {
+            return "{$peramban} di {$sistem}";
+        }
+
+        return $peramban ?? $sistem ?? 'Perangkat tidak dikenal';
+    }
+
     // Isi cookie "id|token" menjadi [id, token], atau null kalau bentuknya salah
     public static function bacaCookie(?string $nilai): ?array
     {
@@ -241,5 +275,38 @@ class Verifikasi
     {
         DB::table('perangkat_tepercaya')->where('user_id', $user->id)->delete();
         DB::table('kode_login')->where('user_id', $user->id)->delete();
+    }
+
+    // Daftar perangkat tepercaya milik akun yang masih berlaku. Perangkat yang sedang dipakai ditandai ($p->ini).
+    public static function daftarPerangkat(User $user, Request $request): \Illuminate\Support\Collection
+    {
+        $cookie = self::bacaCookie($request->cookie(self::COOKIE));
+        $sidikIni = ($cookie && $cookie[0] === (int) $user->id)
+            ? self::sidikJari($cookie[1], self::kunci())
+            : null;
+
+        return DB::table('perangkat_tepercaya')
+            ->where('user_id', $user->id)
+            ->where('kedaluwarsa_pada', '>', now())
+            ->orderByDesc('id')
+            ->get()
+            ->map(function ($p) use ($sidikIni) {
+                $p->ini = $sidikIni !== null && hash_equals((string) $p->token_hash, $sidikIni);
+                $p->nama = self::namaPerangkat($p->user_agent);
+
+                return $p;
+            });
+    }
+
+    // Mencabut satu perangkat milik akun ini. false kalau perangkatnya tidak ditemukan.
+    public static function cabutPerangkat(User $user, int $id): bool
+    {
+        return DB::table('perangkat_tepercaya')->where('user_id', $user->id)->where('id', $id)->delete() > 0;
+    }
+
+    // Mencabut semua perangkat tepercaya akun ini. Hasilnya jumlah yang dicabut.
+    public static function cabutSemuaPerangkat(User $user): int
+    {
+        return DB::table('perangkat_tepercaya')->where('user_id', $user->id)->delete();
     }
 }

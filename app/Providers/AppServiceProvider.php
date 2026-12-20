@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\PengajuanPinjaman;
+use App\Support\PerubahanData;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -26,16 +27,18 @@ class AppServiceProvider extends ServiceProvider
             $user = auth()->user();
             $perluReview = 0;
             $perluSetuju = 0;
+            $perluData = 0;
 
-            if ($user && ! request()->routeIs('anggota.*')) {
+            if ($user && $user->isAdmin() && ! request()->routeIs('anggota.*')) {
                 $perluReview = PengajuanPinjaman::where('status', 'menunggu_review')->count();
+                $perluData = PerubahanData::menungguUntuk($user)->count();
 
                 if ($user->isSuperadmin()) {
                     $perluSetuju = PengajuanPinjaman::where('status', 'disetujui_admin')->count();
                 }
             }
 
-            $view->with(compact('perluReview', 'perluSetuju'));
+            $view->with(compact('perluReview', 'perluSetuju', 'perluData'));
         });
     }
 }

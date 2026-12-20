@@ -6,23 +6,41 @@
 @section('content')
 <style>
     .pill-abu { background: #e5e5ea; color: #666; }
+    .daftar-syarat { list-style: none; padding: 0 16px 8px; margin: 0; }
+    .daftar-syarat li { display: flex; gap: 10px; padding: 8px 0; border-top: 1px solid var(--garis); font-size: 14px; }
+    .daftar-syarat li:first-child { border-top: 0; }
+    .daftar-syarat .detail { color: #b02a37; font-size: 13px; }
 </style>
+
+@php
+    $aktif = $anggota->isAktif();
+    $sendiri = (int) $anggota->id === (int) auth()->id();
+@endphp
 
 @if (session('sukses')) <div class="alert alert-success py-2">{{ session('sukses') }}</div> @endif
 @if (session('error')) <div class="alert alert-danger py-2">{{ session('error') }}</div> @endif
 
 <div class="mb-3">
-    <a href="{{ route('admin.anggota.index') }}" class="text-decoration-none">← Kembali ke Daftar Anggota</a>
+    <a href="{{ route('admin.anggota.index', ['tab' => $aktif ? 'aktif' : 'nonaktif']) }}" class="text-decoration-none">← Kembali ke Daftar Anggota</a>
 </div>
+
+@if (! $bolehKelola)
+    <div class="alert alert-info py-2">
+        <i class="bi bi-info-circle"></i>
+        @if ($sendiri)
+            Ini akun Anda. Data akun Anda diubah lewat <a href="{{ route('profil.index') }}">halaman Profil</a> (Ajukan Perubahan Data).
+        @else
+            Akun Admin hanya bisa dikelola oleh SuperAdmin. Anda bisa melihat datanya di sini.
+        @endif
+    </div>
+@endif
 
 <div class="row g-3 mb-3">
     <div class="col-lg-7">
         <div class="panel-dash">
             <div class="judul">
                 <span>Informasi Akun</span>
-                <span class="pill {{ $anggota->status === 'aktif' ? 'pill-lunas' : 'pill-abu' }}">
-                    {{ $anggota->status === 'aktif' ? 'Aktif' : 'Tidak Aktif' }}
-                </span>
+                <span class="pill {{ $aktif ? 'pill-lunas' : 'pill-abu' }}">{{ $aktif ? 'Aktif' : 'Tidak Aktif' }}</span>
             </div>
             <table class="table tabel-dash mb-0">
                 <tr><th style="width:35%">Nama Lengkap</th><td>{{ $anggota->nama_lengkap }}</td></tr>
@@ -38,60 +56,91 @@
                             <span class="text-muted small">kode dikirim ke email saat masuk</span>
                         @else
                             <span class="pill pill-abu">Belum aktif</span>
-                            <span class="text-muted small">isi email di Edit Data</span>
+                            @if ($bolehKelola) <span class="text-muted small">isi email di Edit Data</span> @endif
                         @endif
                     </td>
                 </tr>
                 <tr><th>Jabatan</th><td>{{ $anggota->jabatan }}</td></tr>
                 <tr><th>Hak Akses</th><td>{{ $anggota->is_admin ? 'Admin (pengurus)' : 'Anggota' }}</td></tr>
-                <tr>
-                    <th>Password</th>
-                    <td>
-                        <span id="teksPw" data-pw="{{ $passwordAsli ?? '-' }}">••••••••</span>
-                        <button type="button" id="tombolPw" class="btn btn-outline-dark btn-sm ms-2 py-0">Tampilkan</button>
-                    </td>
-                </tr>
+                <tr><th>Terdaftar sejak</th><td>{{ $anggota->created_at ? $anggota->created_at->format('d/m/Y') : '-' }}</td></tr>
+                @if ($anggota->harus_ganti_password)
+                    <tr><th>Password</th><td><span class="pill pill-belum">Belum diganti</span> <span class="text-muted small">masih password awal</span></td></tr>
+                @endif
             </table>
         </div>
     </div>
 
     <div class="col-lg-5">
-        <div class="panel-dash">
-            <div class="judul"><span>Tindakan</span></div>
-            <div class="px-3 pb-2 d-grid gap-2">
-                <a href="{{ route('admin.anggota.edit', $anggota) }}" class="tb tb-biru justify-content-center">
-                    <i class="bi bi-pencil-square"></i> Edit Data
-                </a>
+        @if ($bolehKelola)
+            <div class="panel-dash mb-3" style="height:auto">
+                <div class="judul"><span>Tindakan</span></div>
+                <div class="px-3 pb-2 d-grid gap-2">
+                    <a href="{{ route('admin.anggota.edit', $anggota) }}" class="tb tb-biru justify-content-center">
+                        <i class="bi bi-pencil-square"></i> Edit Data
+                    </a>
 
-                <form method="POST" action="{{ route('admin.anggota.reset', $anggota) }}"
-                      onsubmit="return confirm('Reset password menjadi sama dengan No. HP?')">
-                    @csrf
-                    <button type="submit" class="tb tb-oranye w-100 justify-content-center">
-                        <i class="bi bi-key"></i> Reset Password
-                    </button>
-                </form>
+                    <form method="POST" action="{{ route('admin.anggota.reset', $anggota) }}"
+                          onsubmit="return confirm('Reset password menjadi sama dengan No. HP? Pemilik akun wajib menggantinya saat masuk.')">
+                        @csrf
+                        <button type="submit" class="tb tb-oranye w-100 justify-content-center">
+                            <i class="bi bi-key"></i> Reset Password
+                        </button>
+                    </form>
 
-                @if ($anggota->id !== auth()->id())
-                    @if ($anggota->status === 'aktif')
+                    @if ($aktif)
                         <button type="button" class="tb tb-gelap w-100 justify-content-center"
                                 data-bs-toggle="modal" data-bs-target="#modalNonaktif"
                                 data-url="{{ route('admin.anggota.nonaktif', $anggota) }}"
-                                data-nama="{{ $anggota->nama_lengkap }}">
+                                data-nama="{{ $anggota->nama_lengkap }}"
+                                @disabled($syarat && ! $syarat['ok'])>
                             <i class="bi bi-person-x"></i> Nonaktifkan Akun
                         </button>
                     @else
                         <form method="POST" action="{{ route('admin.anggota.aktif', $anggota) }}"
-                              onsubmit="return confirm('Aktifkan kembali akun ini?')">
+                              onsubmit="return confirm('Aktifkan kembali akun ini? Pastikan orangnya sama dengan pemilik akun.')">
                             @csrf
                             <button type="submit" class="tb tb-biru w-100 justify-content-center">
                                 <i class="bi bi-person-check"></i> Aktifkan Akun
                             </button>
                         </form>
                     @endif
-                @endif
+                </div>
+                <p class="text-muted small px-3 pb-3 mb-0">Reset password mengembalikan password ke No. HP yang tersimpan saat ini.</p>
             </div>
-            <p class="text-muted small px-3 pb-3 mb-0">Reset password mengembalikan password ke No. HP yang tersimpan saat ini.</p>
-        </div>
+        @endif
+
+        @if ($aktif && $syarat)
+            <div class="panel-dash" style="height:auto">
+                <div class="judul">
+                    <span>Syarat Penonaktifan</span>
+                    <span class="pill {{ $syarat['ok'] ? 'pill-lunas' : 'pill-telat' }}">{{ $syarat['ok'] ? 'Terpenuhi' : 'Belum terpenuhi' }}</span>
+                </div>
+                <ul class="daftar-syarat">
+                    @foreach ($syarat['syarat'] as $s)
+                        <li>
+                            <i class="bi {{ $s['ok'] ? 'bi-check-circle-fill text-success' : 'bi-x-circle-fill text-danger' }}"></i>
+                            <div>
+                                {{ $s['label'] }}
+                                @if ($s['detail']) <div class="detail">{{ $s['detail'] }}</div> @endif
+                            </div>
+                        </li>
+                    @endforeach
+                </ul>
+                <p class="text-muted small px-3 pb-3 mb-0">Akun hanya bisa dinonaktifkan kalau semua syarat terpenuhi.</p>
+            </div>
+        @elseif (! $aktif)
+            <div class="panel-dash" style="height:auto">
+                <div class="judul"><span>Akun Nonaktif</span></div>
+                <p class="px-3 pb-3 mb-0 small">
+                    @if ($infoNonaktif)
+                        Dinonaktifkan pada <strong>{{ $infoNonaktif->created_at->format('d/m/Y') }}</strong> oleh {{ $infoNonaktif->dilakukan_oleh_nama }}.<br>
+                        <span class="text-muted">{{ $infoNonaktif->keterangan }}</span>
+                    @else
+                        Akun ini nonaktif dan tidak bisa masuk.
+                    @endif
+                </p>
+            </div>
+        @endif
     </div>
 </div>
 
@@ -119,16 +168,7 @@
     </div>
 </div>
 
-@include('anggota._modal-nonaktif')
-
-<script>
-    var teks = document.getElementById('teksPw');
-    var tombol = document.getElementById('tombolPw');
-    var tampak = false;
-    tombol.addEventListener('click', function () {
-        tampak = !tampak;
-        teks.textContent = tampak ? teks.dataset.pw : '••••••••';
-        tombol.textContent = tampak ? 'Sembunyikan' : 'Tampilkan';
-    });
-</script>
+@if ($bolehKelola)
+    @include('anggota._modal-nonaktif')
+@endif
 @endsection

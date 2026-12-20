@@ -14,6 +14,24 @@ return [
         'Anggota',
     ],
 
+    // Jabatan pengurus. Dipilih saat akun dijadikan Admin (menu Kelola Akun).
+    // Urutannya mengikuti daftar 'jabatan' di atas.
+    'jabatan_pengurus' => [
+        'Pembina',
+        'Ketua',
+        'Sekretaris',
+        'Bendahara 1',
+        'Bendahara 2',
+        'Badan Pemeriksa',
+    ],
+
+    // Jabatan yang hanya boleh dipegang satu Admin aktif pada satu waktu
+    'jabatan_tunggal' => ['Ketua', 'Sekretaris', 'Bendahara 1', 'Bendahara 2'],
+
+    // Email wajib untuk semua akun? Selama tahap pengujian dibiarkan false.
+    // Kalau sudah dipakai sungguhan, ubah jadi true di sini, atau tulis KOPERASI_EMAIL_WAJIB=true di file .env
+    'email_wajib' => env('KOPERASI_EMAIL_WAJIB', false),
+
     // Alasan saat menonaktifkan akun
     'alasan_nonaktif' => [
         'Pindah sekolah',

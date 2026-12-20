@@ -13,6 +13,7 @@ use App\Http\Controllers\PenarikanController;
 use App\Http\Controllers\PengajuanAdminController;
 use App\Http\Controllers\PengajuanAnggotaController;
 use App\Http\Controllers\PengingatController;
+use App\Http\Controllers\PermintaanDataController;
 use App\Http\Controllers\PersetujuanController;
 use App\Http\Controllers\PinjamanController;
 use App\Http\Controllers\ProfilController;
@@ -21,6 +22,7 @@ use App\Http\Controllers\ShuController;
 use App\Http\Controllers\SimpananController;
 use App\Http\Controllers\VerifikasiController;
 use App\Http\Middleware\MuatKonfigurasi;
+use App\Http\Middleware\WajibGantiPassword;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -37,7 +39,7 @@ Route::middleware(['guest', MuatKonfigurasi::class])->group(function () {
     Route::get('/verifikasi/batal', [VerifikasiController::class, 'batal'])->name('verifikasi.batal');
 });
 
-Route::middleware(['auth', MuatKonfigurasi::class])->group(function () {
+Route::middleware(['auth', MuatKonfigurasi::class, WajibGantiPassword::class])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
     Route::get('/dashboard', function () {
@@ -45,6 +47,15 @@ Route::middleware(['auth', MuatKonfigurasi::class])->group(function () {
             ? redirect()->route('admin.dashboard')
             : redirect()->route('anggota.dashboard');
     })->name('dashboard');
+
+    // Profil: satu halaman untuk semua peran (SuperAdmin, Admin, Anggota)
+    Route::get('/profil', [ProfilController::class, 'index'])->name('profil.index');
+    Route::put('/profil/password', [ProfilController::class, 'ubahPassword'])->name('profil.password');
+    Route::delete('/profil/perangkat', [ProfilController::class, 'cabutSemuaPerangkat'])->name('profil.perangkat.cabut-semua');
+    Route::delete('/profil/perangkat/{perangkat}', [ProfilController::class, 'cabutPerangkat'])->whereNumber('perangkat')->name('profil.perangkat.cabut');
+    Route::post('/profil/pengajuan', [ProfilController::class, 'ajukanPerubahan'])->name('profil.pengajuan.simpan');
+    Route::post('/profil/pengajuan/{pengajuan}/batal', [ProfilController::class, 'batalkanPengajuan'])->whereNumber('pengajuan')->name('profil.pengajuan.batal');
+    Route::redirect('/anggota/profil', '/profil'); // alamat lama
 
     // Area Admin + SuperAdmin
     Route::middleware('role:admin')->prefix('admin')->name('admin.')->group(function () {
@@ -60,6 +71,11 @@ Route::middleware(['auth', MuatKonfigurasi::class])->group(function () {
         Route::post('/anggota/{anggota}/nonaktif', [AnggotaController::class, 'nonaktifkan'])->name('anggota.nonaktif');
         Route::post('/anggota/{anggota}/aktif', [AnggotaController::class, 'aktifkan'])->name('anggota.aktif');
         Route::post('/anggota/{anggota}/reset-password', [AnggotaController::class, 'resetPassword'])->name('anggota.reset');
+
+        // Permintaan perubahan data akun (diajukan dari halaman Profil)
+        Route::get('/permintaan-data', [PermintaanDataController::class, 'index'])->name('permintaan.index');
+        Route::post('/permintaan-data/{pengajuan}/setujui', [PermintaanDataController::class, 'setujui'])->whereNumber('pengajuan')->name('permintaan.setujui');
+        Route::post('/permintaan-data/{pengajuan}/tolak', [PermintaanDataController::class, 'tolak'])->whereNumber('pengajuan')->name('permintaan.tolak');
 
         // Simpanan
         Route::get('/simpanan-bulanan', [SimpananController::class, 'bulanan'])->name('simpanan-bulanan.index');
@@ -130,7 +146,9 @@ Route::middleware(['auth', MuatKonfigurasi::class])->group(function () {
             Route::get('/akun', [AkunController::class, 'index'])->name('akun.index');
             Route::post('/akun/{akun}/jadikan-admin', [AkunController::class, 'jadikanAdmin'])->name('akun.jadikan');
             Route::post('/akun/{akun}/copot-admin', [AkunController::class, 'copotAdmin'])->name('akun.copot');
-            Route::post('/akun/{akun}/email', [AkunController::class, 'ubahEmail'])->name('akun.email');
+            Route::post('/akun/{akun}/jabatan', [AkunController::class, 'ubahJabatan'])->name('akun.jabatan');
+            Route::post('/akun/{akun}/reset-password', [AkunController::class, 'resetPassword'])->name('akun.reset');
+            Route::post('/akun/{akun}/serah-terima', [AkunController::class, 'serahTerima'])->name('akun.serah-terima');
 
             // Konfigurasi Sistem
             Route::get('/konfigurasi', [KonfigurasiController::class, 'index'])->name('konfigurasi.index');
@@ -148,9 +166,5 @@ Route::middleware(['auth', MuatKonfigurasi::class])->group(function () {
         Route::get('/pengajuan', [PengajuanAnggotaController::class, 'index'])->name('pengajuan.index');
         Route::post('/pengajuan/{pengajuan}/batal', [PengajuanAnggotaController::class, 'batal'])->name('pengajuan.batal');
         Route::get('/riwayat', [RiwayatController::class, 'index'])->name('riwayat.index');
-
-        // Profil (data pribadi dan ganti password)
-        Route::get('/profil', [ProfilController::class, 'index'])->name('profil.index');
-        Route::put('/profil/password', [ProfilController::class, 'ubahPassword'])->name('profil.password');
     });
 });

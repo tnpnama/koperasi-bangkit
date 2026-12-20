@@ -23,6 +23,12 @@ class CekRole
             abort(403, 'Anda tidak memiliki akses ke halaman ini.');
         }
 
+        // Ingat area terakhir yang dibuka, supaya halaman bersama (misalnya Profil)
+        // menampilkan menu yang sesuai: menu Admin atau menu Anggota.
+        if ($peran === 'admin' || $peran === 'anggota') {
+            $request->session()->put('mode_menu', $peran);
+        }
+
         return $next($request);
     }
 }

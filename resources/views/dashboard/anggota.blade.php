@@ -70,7 +70,7 @@
                 </a>
             </div>
             <div class="col-6 col-md-3">
-                <a href="{{ route('anggota.profil.index') }}" class="tile" style="--c: var(--nila)">
+                <a href="{{ route('profil.index') }}" class="tile" style="--c: var(--nila)">
                     <i class="bi bi-person-circle"></i><span>Profil</span>
                 </a>
             </div>

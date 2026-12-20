@@ -1,7 +1,12 @@
 @php
     $u = auth()->user();
-    $labelRole = $u->isSuperadmin() ? 'SuperAdmin' : ($u->is_admin ? 'Admin' : 'Anggota');
-    $modeAnggota = request()->routeIs('anggota.*');
+    $labelRole = $u->labelPeran();
+
+    // Halaman bersama (Profil) tidak punya awalan admin/anggota, jadi menunya mengikuti area terakhir yang dibuka.
+    // Admin yang belum pernah membuka area mana pun memakai menu Admin. Anggota biasa selalu menu Anggota.
+    $modeProfil = $u->isAdmin() ? session('mode_menu', 'admin') : 'anggota';
+    $modeAnggota = request()->routeIs('anggota.*')
+        || (request()->routeIs('profil.*') && $u->role === 'anggota' && $modeProfil === 'anggota');
     $adaLogo = file_exists(public_path('images/logo.png'));
 
     // Format item: [nama menu, ikon, nama rute (null = belum tersedia), khusus superadmin?]
@@ -11,6 +16,7 @@
         ]],
         ['id' => 'g-anggota', 'judul' => 'Manajemen Anggota', 'item' => [
             ['Kelola Data Anggota', 'bi-people', 'admin.anggota.index'],
+            ['Perubahan Data', 'bi-pencil-square', 'admin.permintaan.index'],
         ]],
         ['id' => 'g-simpanan', 'judul' => 'Transaksi Simpanan', 'item' => [
             ['Input Simpanan Bulanan', 'bi-wallet2', 'admin.simpanan-bulanan.index'],
@@ -43,7 +49,7 @@
             ['Pengajuan Saya', 'bi-hourglass-split', 'anggota.pengajuan.index'],
             ['Simulasi Pinjaman', 'bi-calculator', 'anggota.simulasi.index'],
             ['Riwayat', 'bi-clock-history', 'anggota.riwayat.index'],
-            ['Profil', 'bi-person-circle', 'anggota.profil.index'],
+            ['Profil', 'bi-person-circle', 'profil.index'],
         ]],
     ];
 
@@ -52,11 +58,13 @@
     // Angka kecil di samping menu (dihitung di AppServiceProvider)
     $perluReview = $perluReview ?? 0;
     $perluSetuju = $perluSetuju ?? 0;
+    $perluData = $perluData ?? 0;
     $badgeMenu = [
         'admin.pengajuan.index'   => $perluReview,
         'admin.persetujuan.index' => $perluSetuju,
+        'admin.permintaan.index'  => $perluData,
     ];
-    $totalNotif = $perluReview + $perluSetuju;
+    $totalNotif = $perluReview + $perluSetuju + $perluData;
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -104,7 +112,10 @@
 
         .sb-foot { flex: none; padding: 12px; border-top: 1px solid rgba(255,255,255,.15); background: rgba(0,0,0,.14); }
         .profil-sb { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-        .profil-sb .avatar { width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.3); display: flex; align-items: center; justify-content: center; font-size: 1.25rem; flex: none; }
+        a.profil-sb { color: #fff; text-decoration: none; border-radius: 10px; padding: 6px; margin: -6px -6px 4px; }
+        a.profil-sb:hover, a.profil-sb.aktif { background: rgba(255,255,255,.12); color: #fff; }
+        a.profil-sb:focus-visible { outline: 2px solid var(--kuning); outline-offset: 2px; }
+        .avatar-inisial { border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; letter-spacing: .5px; flex: none; border: 2px solid rgba(255,255,255,.35); user-select: none; }
         .profil-sb .teks { min-width: 0; line-height: 1.25; font-size: 14px; }
         .profil-sb .teks strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .profil-sb .teks span { font-size: 12px; opacity: .8; }
@@ -195,6 +206,9 @@
             html.sb-mini .menu-item .bi { font-size: 1.15rem; width: auto; }
             html.sb-mini .sb-foot { padding: 12px 10px; }
             html.sb-mini .profil-sb { justify-content: center; }
+            /* Avatar ikut mengecil agar sejajar dengan ikon menu */
+            html.sb-mini a.profil-sb { padding: 4px; margin: -4px -4px 6px; }
+            html.sb-mini .profil-sb .avatar-inisial { width: 32px !important; height: 32px !important; font-size: 12px !important; border-width: 1px; }
         }
 
         /* ===== HP / tablet: sidebar jadi panel geser ===== */
@@ -275,13 +289,13 @@
 
     {{-- Footer tetap: profil + tombol keluar tidak ikut ter-scroll --}}
     <div class="sb-foot">
-        <div class="profil-sb" data-label="{{ $u->nama_lengkap }} · {{ $labelRole }}">
-            <div class="avatar"><i class="bi bi-person-badge"></i></div>
+        <a href="{{ route('profil.index') }}" class="profil-sb {{ request()->routeIs('profil.*') ? 'aktif' : '' }}" data-label="Profil saya · {{ $u->nama_lengkap }}">
+            <x-avatar :user="$u" :ukuran="40" />
             <div class="teks">
                 <strong>{{ $u->nama_lengkap }}</strong>
                 <span>{{ $labelRole }}</span>
             </div>
-        </div>
+        </a>
         <form method="POST" action="{{ route('logout') }}">
             @csrf
             <button type="submit" class="btn btn-outline-light btn-sm btn-keluar" data-label="Keluar">
@@ -320,6 +334,11 @@
                     @if ($perluSetuju > 0)
                         <a class="dropdown-item" href="{{ route('admin.persetujuan.index') }}">
                             <span>Menunggu persetujuan SuperAdmin</span><b>{{ $perluSetuju }}</b>
+                        </a>
+                    @endif
+                    @if ($perluData > 0)
+                        <a class="dropdown-item" href="{{ route('admin.permintaan.index') }}">
+                            <span>Permintaan perubahan data akun</span><b>{{ $perluData }}</b>
                         </a>
                     @endif
                 </div>
