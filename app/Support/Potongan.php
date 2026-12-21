@@ -8,6 +8,9 @@ use DateTimeInterface;
 /**
  * Potongan cicilan pinjaman pada Input Simpanan Bulanan.
  * Yang ditagih = cicilan yang jatuh tempo sampai akhir bulan ini + semua denda yang sudah berjalan.
+ *
+ * Di halaman Input Simpanan Bulanan hanya pinjaman Bulanan yang ikut dipotong (lihat semua()).
+ * Pinjaman Sebrakan bisa dibayar langsung, jadi dicatat lewat menu Pembayaran Cicilan.
  */
 class Potongan
 {
@@ -45,12 +48,13 @@ class Potongan
         return self::hitung($baris, today(), today()->endOfMonth(), Penagihan::persenDenda());
     }
 
-    // Potongan semua anggota yang punya pinjaman aktif: [user_id => ['pokok','jasa','denda','total']]
+    // Potongan semua anggota yang punya pinjaman Bulanan aktif: [user_id => ['pokok','jasa','denda','total']]
+    // Pinjaman Sebrakan tidak ikut, karena pembayarannya tidak harus lewat potong gaji.
     public static function semua(): array
     {
         $hasil = [];
 
-        foreach (PinjamanCair::with('cicilan')->where('status', 'aktif')->get() as $p) {
+        foreach (PinjamanCair::with('cicilan')->where('status', 'aktif')->where('jenis', 'bulanan')->get() as $p) {
             $h = self::untukPinjaman($p);
             $u = $p->user_id;
 

@@ -222,6 +222,9 @@
         @media (max-width: 575px) {
             .topbar small { display: none; }
         }
+
+        .tabel-scroll { max-height: calc(100vh - 340px); min-height: 260px; overflow: auto; }
+        .tabel-scroll thead th { position: sticky; top: 0; z-index: 2; background: #fff; box-shadow: 0 1px 0 #dee2e6; }
     </style>
     <script>
         // Pasang status sidebar (ikon saja / penuh) sebelum halaman digambar, supaya tidak berkedip

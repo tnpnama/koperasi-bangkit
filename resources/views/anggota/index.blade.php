@@ -79,9 +79,9 @@
 </form>
 
 <div class="panel-dash" style="height:auto">
-    <div class="judul"><span>Daftar Anggota {{ $nonaktif ? 'Nonaktif' : 'Aktif' }} ({{ $anggota->total() }})</span></div>
+    <div class="judul"><span>Daftar Anggota {{ $nonaktif ? 'Nonaktif' : 'Aktif' }} ({{ $anggota->count() }})</span></div>
 
-    <div class="table-responsive">
+    <div class="table-responsive tabel-scroll">
         <table class="table tabel-dash table-hover">
             <thead>
                 <tr>
@@ -98,7 +98,7 @@
                 @forelse ($anggota as $i => $a)
                     @php $boleh = $a->bolehDikelolaOleh($saya); @endphp
                     <tr>
-                        <td>{{ $anggota->firstItem() + $i }}</td>
+                        <td>{{ $i + 1 }}</td>
                         <td>
                             {{ $a->nama_lengkap }}
                             @if ($a->is_admin) <span class="badge text-bg-dark ms-1">Admin</span> @endif
@@ -146,12 +146,7 @@
         </table>
     </div>
 
-    <div class="d-flex flex-wrap justify-content-between align-items-center p-3 gap-2">
-        <small class="text-muted">
-            Menampilkan {{ $anggota->firstItem() ?? 0 }}–{{ $anggota->lastItem() ?? 0 }} dari {{ $anggota->total() }} anggota
-        </small>
-        {{ $anggota->links('pagination::bootstrap-5') }}
-    </div>
+    <div class="p-3"><small class="text-muted">Total {{ $anggota->count() }} anggota</small></div>
 </div>
 
 @include('anggota._modal-nonaktif')

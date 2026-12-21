@@ -68,7 +68,7 @@ class AkunController extends Controller
             'status'   => fn ($q, $a) => $q->orderBy('status', $a),
         ], 'role');
 
-        $akun = $query->paginate(10)->withQueryString();
+        $akun = $query->get();
 
         $jumlah = [
             'superadmin' => User::where('role', 'superadmin')->count(),

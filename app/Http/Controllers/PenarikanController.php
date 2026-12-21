@@ -11,14 +11,16 @@ use Illuminate\Validation\Rule;
 
 class PenarikanController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
         // Akun nonaktif ikut ditampilkan, karena saldonya mungkin belum ditarik
         $daftarAnggota = Simpanan::daftarPilihan(true);
 
-        $terbaru = PenarikanSimpanan::orderByDesc('id')->limit(10)->get();
+        $terpilihId = $request->integer('anggota') ?: null;
 
-        return view('simpanan.tarik', compact('daftarAnggota', 'terbaru'));
+        $terbaru = PenarikanSimpanan::orderByDesc('tanggal')->orderByDesc('id')->limit(300)->get();
+
+        return view('simpanan.tarik', compact('daftarAnggota', 'terbaru', 'terpilihId'));
     }
 
     public function store(Request $request)

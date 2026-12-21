@@ -95,7 +95,7 @@
 <div class="panel-dash" style="height:auto">
     <div class="judul"><span>Daftar Akun</span></div>
 
-    <div class="table-responsive">
+    <div class="table-responsive tabel-scroll">
         <table class="table tabel-dash table-hover">
             <thead>
                 <tr>
@@ -112,7 +112,7 @@
                 @forelse ($akun as $i => $a)
                     @php $sendiri = (int) $a->id === (int) $saya->id; @endphp
                     <tr>
-                        <td>{{ $akun->firstItem() + $i }}</td>
+                        <td>{{ $i + 1 }}</td>
                         <td>
                             {{ $a->nama_lengkap }}
                             @if ($sendiri) <span class="text-muted small">(Anda)</span> @endif
@@ -206,12 +206,7 @@
         </table>
     </div>
 
-    <div class="d-flex flex-wrap justify-content-between align-items-center p-3 gap-2">
-        <small class="text-muted">
-            Menampilkan {{ $akun->firstItem() ?? 0 }}–{{ $akun->lastItem() ?? 0 }} dari {{ $akun->total() }} akun
-        </small>
-        {{ $akun->links('pagination::bootstrap-5') }}
-    </div>
+    <div class="p-3"><small class="text-muted">Total {{ $akun->count() }} akun</small></div>
 </div>
 
 {{-- ===== Jendela: jadikan Admin, ubah jabatan, copot Admin ===== --}}

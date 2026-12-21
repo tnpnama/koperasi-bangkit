@@ -50,7 +50,7 @@ class AnggotaController extends Controller
             'no_hp'   => fn ($q, $a) => UrutTabel::angkaTeks($q, 'no_hp', $a),
         ], 'jabatan');
 
-        $anggota = $query->paginate(10)->withQueryString();
+        $anggota = $query->get();
 
         // Di tab Nonaktif: kapan dan kenapa dinonaktifkan (dari riwayat akun)
         $infoNonaktif = $tab === 'nonaktif'

@@ -1,6 +1,6 @@
 <div class="position-relative">
     <input type="text" id="cariAnggota" class="form-control" placeholder="Ketik nama atau NIP..." autocomplete="off">
-    <input type="hidden" name="user_id" id="userId" value="{{ old('user_id') }}">
+    <input type="hidden" name="user_id" id="userId" value="{{ old('user_id', $terpilihId ?? '') }}">
     <div id="hasilAnggota" class="list-group position-absolute w-100 shadow"
          style="z-index:30; max-height:260px; overflow-y:auto; display:none;"></div>
 </div>
