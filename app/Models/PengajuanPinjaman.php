@@ -46,8 +46,8 @@ class PengajuanPinjaman extends Model
     {
         return match ($this->status) {
             'menunggu_review'                       => 'pill-belum',
-            'disetujui_admin'                       => 'pill-biru',
-            'disetujui_superadmin', 'cair', 'lunas' => 'pill-lunas',
+            'antrean'                               => 'pill-biru',
+            'cair', 'lunas'                         => 'pill-lunas',
             'ditolak'                               => 'pill-telat',
             default                                 => 'pill-abu',
         };

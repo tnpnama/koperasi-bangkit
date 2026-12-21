@@ -89,13 +89,11 @@ Route::middleware(['auth', MuatKonfigurasi::class, WajibGantiPassword::class])->
         Route::get('/penarikan', [PenarikanController::class, 'index'])->name('penarikan.index');
         Route::post('/penarikan', [PenarikanController::class, 'store'])->name('penarikan.store');
 
-        // Pengajuan Pinjaman (keputusan Admin) dan pencairan dana
+        // Pengajuan Pinjaman (pemeriksaan Admin)
         Route::get('/pengajuan', [PengajuanAdminController::class, 'index'])->name('pengajuan.index');
         Route::get('/pengajuan/{pengajuan}', [PengajuanAdminController::class, 'show'])->name('pengajuan.show');
-        Route::post('/pengajuan/{pengajuan}/setujui', [PengajuanAdminController::class, 'setujui'])->name('pengajuan.setujui');
         Route::post('/pengajuan/{pengajuan}/antrean', [PengajuanAdminController::class, 'antrean'])->name('pengajuan.antrean');
         Route::post('/pengajuan/{pengajuan}/tolak', [PengajuanAdminController::class, 'tolak'])->name('pengajuan.tolak');
-        Route::post('/pengajuan/{pengajuan}/cairkan', [PinjamanController::class, 'cairkan'])->name('pengajuan.cairkan');
 
         // Data Pinjaman (yang sudah cair)
         Route::get('/data-pinjaman', [PinjamanController::class, 'index'])->name('pinjaman.index');

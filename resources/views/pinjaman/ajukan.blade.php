@@ -52,12 +52,7 @@
                 <ul>
                     <li>Rp {{ number_format(config('pinjaman.min_nominal'), 0, ',', '.') }} sampai Rp {{ number_format(config('pinjaman.maks_nominal'), 0, ',', '.') }}, dicicil tiap bulan.</li>
                     <li>Jasa {{ str_replace('.', ',', config('pinjaman.jasa_persen')) }}% per bulan dari pokok.</li>
-                    <li>Lama cicilan menyesuaikan nominal:
-                        @php $tingkat = config('pinjaman.bulanan.tenor_maks'); ksort($tingkat); @endphp
-                        @foreach ($tingkat as $batas => $maks)
-                            sampai Rp {{ number_format($batas, 0, ',', '.') }}: maks. {{ $maks }} bln{{ $loop->last ? '.' : ';' }}
-                        @endforeach
-                    </li>
+                    <li>Dicicil {{ config('pinjaman.bulanan.tenor') }} kali.</li>
                     <li>Cicilan pertama jatuh tempo satu bulan setelah pencairan.</li>
                 </ul>
 

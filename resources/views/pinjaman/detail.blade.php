@@ -24,6 +24,10 @@
 <div class="mb-3 d-flex flex-wrap gap-3">
     <a href="{{ route('admin.pinjaman.index') }}" class="text-decoration-none">← Kembali ke Data Pinjaman</a>
     <a href="{{ route('admin.pengajuan.show', $pinjaman->pengajuan_id) }}" class="text-decoration-none">Lihat pengajuan &amp; riwayat proses</a>
+    <div class="ms-auto d-flex gap-2">
+        <a href="{{ route('admin.laporan.surat', [$pinjaman, 'perjanjian']) }}" class="btn btn-outline-dark btn-sm" target="_blank"><i class="bi bi-printer"></i> Surat Perjanjian</a>
+        <a href="{{ route('admin.laporan.surat', [$pinjaman, 'piutang']) }}" class="btn btn-outline-dark btn-sm" target="_blank"><i class="bi bi-printer"></i> Surat Piutang</a>
+    </div>
 </div>
 
 <div class="row g-3 mb-3">

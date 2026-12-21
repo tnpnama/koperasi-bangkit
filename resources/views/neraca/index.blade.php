@@ -75,7 +75,7 @@
             <div class="label">Kas Tersedia</div>
             <div class="angka" style="font-size:1.7rem">{{ $rp($kas) }}</div>
             <div class="ket text-muted">
-                @if ($periodeIni && $dicadangkan > 0) {{ $rp($dicadangkan) }} sudah dicadangkan @else Uang yang ada di koperasi @endif
+                Uang yang ada di koperasi
             </div>
         </div>
     </div>

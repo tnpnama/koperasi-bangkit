@@ -71,13 +71,12 @@ class NeracaController extends Controller
         // Pasiva
         $totalPasiva = $simpanan + $modal + $jasaDiterima;
 
-        $dicadangkan = $periodeIni ? Pinjaman::danaTersedia()['dicadangkan'] : 0;
         $daftarTahun = range(now()->year, 2020);
 
         return view('neraca.index', compact(
             'bulan', 'tahun', 'periodeIni', 'sampai', 'daftarTahun',
             'perJenis', 'simpanan', 'modal', 'kas', 'piutang', 'jasaDiterima',
-            'totalAktiva', 'totalPasiva', 'dicadangkan'
+            'totalAktiva', 'totalPasiva'
         ));
     }
 }

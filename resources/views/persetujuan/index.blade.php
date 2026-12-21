@@ -1,121 +1,107 @@
 @extends('layouts.app')
 
 @section('title', 'Persetujuan Pinjaman')
-@section('subtitle', 'Keputusan akhir untuk pengajuan yang sudah disetujui Admin')
+@section('subtitle', 'Antrean pengajuan dan riwayat pencairan')
 
 @section('content')
-@php $rp = fn ($n) => 'Rp ' . number_format($n, 0, ',', '.'); @endphp
-<style>
-    .btn-mini { padding: 2px 10px; font-size: 13px; }
-</style>
+@php $rp = fn ($n) => 'Rp ' . number_format($n, 0, ',', '.'); $nama = []; @endphp
 
 @if (session('sukses')) <div class="alert alert-success py-2">{{ session('sukses') }}</div> @endif
 @if (session('error')) <div class="alert alert-danger py-2">{{ session('error') }}</div> @endif
+@if ($errors->any()) <div class="alert alert-danger py-2">{{ $errors->first() }}</div> @endif
 
-<div class="row g-3 mb-3">
-    <div class="col-12 col-md-4">
-        <div class="kartu-stat" style="--c: var(--oranye)">
-            <i class="bi bi-hourglass-split ikon"></i>
-            <div class="label">Menunggu Persetujuan</div>
-            <div class="angka">{{ $menunggu->count() }}</div>
-            <div class="ket text-muted">Menunggu keputusan Anda</div>
-        </div>
+<div class="area-penuh tabel-pintar">
+    <div class="row g-2">
+        @foreach ([['Dalam Antrean', $antrean->count(), 'bi-people', 'var(--oranye)'], ['Total Diminta', $rp($antrean->sum('nominal')), 'bi-cash-coin', 'var(--nila)'], ['Dana Tersedia', $rp(max($dana['tersedia'], 0)), 'bi-bank', 'var(--hijau)']] as [$label, $angka, $ikon, $warna])
+            <div class="col-md-4">
+                <div class="kartu-stat" style="--c: {{ $warna }}">
+                    <i class="bi {{ $ikon }} ikon"></i>
+                    <div class="label">{{ $label }}</div>
+                    <div class="angka">{{ $angka }}</div>
+                </div>
+            </div>
+        @endforeach
     </div>
-    <div class="col-12 col-md-4">
-        <div class="kartu-stat" style="--c: var(--hijau)">
-            <i class="bi bi-cash-coin ikon"></i>
-            <div class="label">Menunggu Pencairan</div>
-            <div class="angka">{{ $siapCair->count() }}</div>
-            <div class="ket text-muted">Sudah disetujui, dana belum cair</div>
-        </div>
+
+    <div class="d-flex flex-wrap gap-2">
+        <select class="form-select w-auto saring-jenis" aria-label="Jenis pinjaman">
+            <option value="">Semua Jenis</option><option value="bulanan">Bulanan</option><option value="sebrakan">Sebrakan</option>
+        </select>
+        <input type="search" class="form-control cari" style="width:260px" placeholder="Cari nama anggota..." aria-label="Cari nama anggota">
     </div>
-    <div class="col-12 col-md-4">
-        <div class="kartu-stat" style="--c: var(--nila)">
-            <i class="bi bi-bank ikon"></i>
-            <div class="label">Dana Tersedia</div>
-            <div class="angka" style="font-size:1.7rem">{{ $rp(max($dana['tersedia'], 0)) }}</div>
-            <div class="ket text-muted">Setelah dikurangi dana yang dicadangkan</div>
+
+    <div class="panel-dash panel-tabel">
+        <ul class="nav nav-tabs tab-simpanan px-3 pt-2">
+            <li class="nav-item"><button type="button" class="nav-link active" data-pane="paneAntrean">Antrean <span class="badge text-bg-light"></span></button></li>
+            <li class="nav-item"><button type="button" class="nav-link" data-pane="paneRiwayat">Riwayat Dicairkan <span class="badge text-bg-light"></span></button></li>
+        </ul>
+
+        <div class="gulung-tabel" id="paneAntrean">
+            <table class="table tabel-dash table-hover mb-0">
+                <thead><tr>
+                    <th>No</th>
+                    @include('pinjaman._th', ['k' => 'antre', 'judul' => 'Antrean'])
+                    @include('pinjaman._th', ['k' => 'nama', 'judul' => 'Nama'])
+                    <th>Jenis</th>
+                    @include('pinjaman._th', ['k' => 'nominal', 'judul' => 'Nominal', 'kelas' => 'text-end'])
+                    <th>Tenor</th><th>Diperiksa Oleh</th><th class="text-end">Aksi</th>
+                </tr></thead>
+                <tbody>
+                    @foreach ($antrean as $p)
+                        @php $cukup = $dana['tersedia'] >= $p->nominal; @endphp
+                        <tr data-nama="{{ mb_strtolower($p->nama_anggota) }}" data-jenis="{{ $p->jenis }}" data-antre="{{ $p->nomor_antrean }}" data-nominal="{{ $p->nominal }}">
+                            <td class="no"></td>
+                            <td>#{{ $p->nomor_antrean }}@if ($loop->first) <span class="pill pill-biru">Giliran</span>@endif</td>
+                            <td>{{ $p->nama_anggota }}@if ($p->keterangan) <div class="small text-muted">{{ $p->keterangan }}</div> @endif</td>
+                            <td>{{ $p->labelJenis() }}</td>
+                            <td class="text-end text-nowrap">{{ $rp($p->nominal) }}@unless ($cukup) <div class="small text-danger">dana belum cukup</div> @endunless</td>
+                            <td class="text-nowrap">{{ $p->tenorTeks() }}</td>
+                            <td>{{ $p->diproses_admin_nama ?: '-' }}@if ($p->catatan_admin) <div class="small text-muted">{{ $p->catatan_admin }}</div> @endif</td>
+                            <td class="text-end text-nowrap">
+                                <a href="{{ route('admin.pengajuan.show', $p) }}" class="btn btn-outline-dark btn-sm py-0">Detail</a>
+                                <button type="button" class="btn btn-success btn-sm py-0 btn-setujui" @disabled(! $cukup)
+                                        data-url="{{ route('admin.persetujuan.setujui', $p) }}" data-nama="{{ $p->nama_anggota }}"
+                                        data-jenis="{{ $p->labelJenis() }}" data-nominal="{{ $rp($p->nominal) }}" data-lewati="{{ implode(', ', $nama) }}">Setujui &amp; Cairkan</button>
+                                <button type="button" class="btn btn-outline-danger btn-sm py-0 btn-tolak"
+                                        data-url="{{ route('admin.persetujuan.tolak', $p) }}" data-nama="{{ $p->nama_anggota }}">Tolak</button>
+                            </td>
+                        </tr>
+                        @php $nama[] = $p->nama_anggota; @endphp
+                    @endforeach
+                    <tr class="kosong"><td colspan="8" class="text-center text-muted py-4">Tidak ada pengajuan di antrean.</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="gulung-tabel" id="paneRiwayat">
+            <table class="table tabel-dash table-hover mb-0">
+                <thead><tr>
+                    <th>No</th>
+                    @include('pinjaman._th', ['k' => 'tgl', 'judul' => 'Tanggal Cair'])
+                    @include('pinjaman._th', ['k' => 'nama', 'judul' => 'Nama'])
+                    <th>Jenis</th>
+                    @include('pinjaman._th', ['k' => 'nominal', 'judul' => 'Nominal', 'kelas' => 'text-end'])
+                    <th>Disetujui Oleh</th><th class="text-end">Aksi</th>
+                </tr></thead>
+                <tbody>
+                    @foreach ($riwayat as $p)
+                        <tr data-nama="{{ mb_strtolower($p->nama_anggota) }}" data-jenis="{{ $p->jenis }}" data-tgl="{{ $p->tanggal_cair->format('Y-m-d') }}" data-nominal="{{ $p->nominal }}">
+                            <td class="no"></td>
+                            <td>{{ $p->tanggal_cair->format('d/m/Y') }}</td>
+                            <td>{{ $p->nama_anggota }}@if ($p->pengajuan?->alasan_prioritas) <span class="pill pill-belum" title="{{ $p->pengajuan->alasan_prioritas }}">Didahulukan</span>@endif</td>
+                            <td>{{ $p->labelJenis() }}</td>
+                            <td class="text-end text-nowrap">{{ $rp($p->nominal) }}</td>
+                            <td>{{ $p->pengajuan?->diproses_superadmin_nama ?: '-' }}</td>
+                            <td class="text-end"><a href="{{ route('admin.pinjaman.show', $p) }}" class="btn btn-dark btn-sm py-0">Detail</a></td>
+                        </tr>
+                    @endforeach
+                    <tr class="kosong"><td colspan="7" class="text-center text-muted py-4">Tidak ada data.</td></tr>
+                </tbody>
+            </table>
         </div>
     </div>
 </div>
 
-<div class="panel-dash mb-3" style="height:auto">
-    <div class="judul"><span>Menunggu Persetujuan Saya</span></div>
-    <div class="table-responsive">
-        <table class="table tabel-dash table-hover">
-            <thead>
-                <tr>
-                    <th>No</th><th>Tgl Pengajuan</th><th>Nama</th><th>Jenis</th><th>Nominal</th>
-                    <th>Tenor</th><th>Diteruskan Oleh</th><th>Aksi</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse ($menunggu as $i => $p)
-                    <tr>
-                        <td>{{ $i + 1 }}</td>
-                        <td>{{ $p->created_at->format('d/m/Y') }}</td>
-                        <td>{{ $p->nama_anggota }}</td>
-                        <td>{{ $p->labelJenis() }}</td>
-                        <td>{{ $rp($p->nominal) }}</td>
-                        <td>{{ $p->tenorTeks() }}</td>
-                        <td>
-                            {{ $p->diproses_admin_nama ?: '-' }}
-                            @if ($p->catatan_admin) <div class="small text-muted">{{ $p->catatan_admin }}</div> @endif
-                        </td>
-                        <td class="text-nowrap">
-                            <a href="{{ route('admin.pengajuan.show', $p) }}" class="btn btn-outline-dark btn-mini">Tinjau</a>
-
-                            <form method="POST" action="{{ route('admin.persetujuan.setujui', $p) }}" class="d-inline"
-                                  onsubmit="return confirm('Setujui pinjaman {{ $p->labelJenis() }} {{ $rp($p->nominal) }} untuk {{ addslashes($p->nama_anggota) }}?')">
-                                @csrf
-                                <button type="submit" class="btn btn-success btn-mini"><i class="bi bi-check2"></i> Setuju</button>
-                            </form>
-
-                            <form method="POST" action="{{ route('admin.persetujuan.tolak', $p) }}" class="d-inline form-tolak"
-                                  data-nama="{{ $p->nama_anggota }}">
-                                @csrf
-                                <input type="hidden" name="catatan" value="">
-                                <button type="submit" class="btn btn-outline-danger btn-mini"><i class="bi bi-x-lg"></i> Tolak</button>
-                            </form>
-                        </td>
-                    </tr>
-                @empty
-                    <tr><td colspan="8" class="text-center text-muted py-4">Tidak ada pengajuan yang menunggu persetujuan.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-</div>
-
-<div class="panel-dash" style="height:auto">
-    <div class="judul"><span>Sudah Disetujui, Menunggu Pencairan</span></div>
-    <div class="table-responsive">
-        <table class="table tabel-dash table-hover">
-            <thead>
-                <tr><th>No</th><th>Nama</th><th>Jenis</th><th>Nominal</th><th>Disetujui Oleh</th><th>Aksi</th></tr>
-            </thead>
-            <tbody>
-                @forelse ($siapCair as $i => $p)
-                    <tr>
-                        <td>{{ $i + 1 }}</td>
-                        <td>{{ $p->nama_anggota }}</td>
-                        <td>{{ $p->labelJenis() }}</td>
-                        <td>{{ $rp($p->nominal) }}</td>
-                        <td>
-                            {{ $p->diproses_superadmin_nama }}
-                            <div class="small text-muted">{{ $p->diproses_superadmin_pada?->format('d/m/Y H:i') }}</div>
-                        </td>
-                        <td>
-                            <a href="{{ route('admin.pengajuan.show', $p) }}" class="btn btn-outline-dark btn-mini">Cairkan Dana</a>
-                        </td>
-                    </tr>
-                @empty
-                    <tr><td colspan="6" class="text-center text-muted py-4">Tidak ada pinjaman yang menunggu pencairan.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-</div>
-
-@include('persetujuan._tolak-js')
+@include('persetujuan._modal')
+@include('pinjaman._tabel')
 @endsection

@@ -112,12 +112,12 @@ class DashboardController extends Controller
             })->all();
 
         // ===== Panel pengajuan pinjaman (beda menurut peran) =====
-        $jumlahMenunggu = PengajuanPinjaman::where('status', 'disetujui_admin')->count();
+        $jumlahMenunggu = PengajuanPinjaman::where('status', 'antrean')->count();
         $perluDitinjau  = PengajuanPinjaman::where('status', 'menunggu_review')->count();
 
         // SuperAdmin: yang menunggu keputusan akhir
         $menunggu = $super
-            ? PengajuanPinjaman::where('status', 'disetujui_admin')->orderBy('diproses_admin_pada')->orderBy('id')->limit(5)->get()
+            ? PengajuanPinjaman::where('status', 'antrean')->orderBy('nomor_antrean')->limit(5)->get()
             : collect();
 
         // Admin: yang perlu ditinjau di urutan teratas, lalu pengajuan terbaru
@@ -254,7 +254,7 @@ class DashboardController extends Controller
 
         // Pengajuan yang masih berjalan (pinjaman yang sudah cair ditampilkan di panel Pinjaman Aktif nanti)
         $pengajuan = PengajuanPinjaman::where('user_id', $user->id)
-            ->whereIn('status', ['menunggu_review', 'disetujui_admin', 'antrean', 'disetujui_superadmin'])
+            ->whereIn('status', ['menunggu_review', 'antrean'])
             ->orderByDesc('id')
             ->get();
 

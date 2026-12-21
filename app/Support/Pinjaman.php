@@ -22,23 +22,10 @@ class Pinjaman
         return (int) preg_replace('/\D+/', '', (string) $nilai);
     }
 
-    // Lama pinjaman maksimal (bulan)
-    public static function tenorMaks(string $jenis, int $nominal): int
+    // Lama pinjaman maksimal (bulan). Bulanan selalu tetap, Sebrakan boleh 1 sampai batas ini.
+    public static function tenorMaks(string $jenis): int
     {
-        if ($jenis === 'sebrakan') {
-            return (int) config('pinjaman.sebrakan.tenor_maks');
-        }
-
-        $tingkat = config('pinjaman.bulanan.tenor_maks');
-        ksort($tingkat);
-
-        foreach ($tingkat as $batas => $maks) {
-            if ($nominal <= $batas) {
-                return (int) $maks;
-            }
-        }
-
-        return (int) end($tingkat);
+        return (int) config($jenis === 'sebrakan' ? 'pinjaman.sebrakan.tenor_maks' : 'pinjaman.bulanan.tenor');
     }
 
     // Memeriksa isian pengajuan. Hasilnya daftar pesan kesalahan (kosong = aman)
@@ -55,9 +42,12 @@ class Pinjaman
             return ['Nominal pinjaman harus antara ' . self::rp($min) . ' dan ' . self::rp($maks) . '.'];
         }
 
-        $tenorMaks = self::tenorMaks($jenis, $nominal);
+        $tenorMaks = self::tenorMaks($jenis);
+        if ($jenis === 'bulanan' && $tenor !== $tenorMaks) {
+            return ["Pinjaman Bulanan dicicil {$tenorMaks} kali."];
+        }
         if ($tenor < 1 || $tenor > $tenorMaks) {
-            return ["Lama pinjaman harus 1 sampai {$tenorMaks} bulan untuk nominal ini."];
+            return ["Lama pinjaman harus 1 sampai {$tenorMaks} bulan."];
         }
 
         return [];
@@ -124,13 +114,12 @@ class Pinjaman
 
     // Dana koperasi yang bisa dipinjamkan saat ini (dihitung dari uang yang benar-benar ada)
     //   simpanan anggota + modal awal + pembayaran pinjaman yang sudah masuk
-    //   - pinjaman yang sudah dicairkan - dana yang sudah disetujui tapi belum cair
+    //   - pinjaman yang sudah dicairkan
     public static function danaTersedia(): array
     {
         $simpanan = (int) array_sum(array_map('array_sum', Simpanan::saldoSemua()));
         $modal    = (int) config('pinjaman.modal_awal');
 
-        $dicadangkan = (int) PengajuanPinjaman::whereIn('status', ['disetujui_admin', 'disetujui_superadmin'])->sum('nominal');
         $dicairkan   = (int) PinjamanCair::sum('nominal');
         $pembayaran  = (int) PembayaranPinjaman::sum('jumlah');
 
@@ -139,8 +128,7 @@ class Pinjaman
             'modal'       => $modal,
             'pembayaran'  => $pembayaran,
             'dicairkan'   => $dicairkan,
-            'dicadangkan' => $dicadangkan,
-            'tersedia'    => $simpanan + $modal + $pembayaran - $dicairkan - $dicadangkan,
+            'tersedia'    => $simpanan + $modal + $pembayaran - $dicairkan,
         ];
     }
 
@@ -155,29 +143,12 @@ class Pinjaman
             ->where('nomor_antrean', '<', $p->nomor_antrean)->count();
     }
 
-    // Kalau belum boleh disetujui, hasilnya tulisan alasannya. Kosong (null) = boleh
-    public static function alasanBelumBisaDisetujui(PengajuanPinjaman $p, ?array $dana = null): ?string
+    // Nama pengaju yang antreannya berada di depan pengajuan ini (kosong = giliran pertama)
+    public static function yangDilewati(PengajuanPinjaman $p): array
     {
-        $dana ??= self::danaTersedia();
-
-        if ($dana['tersedia'] < $p->nominal) {
-            return 'Dana koperasi belum mencukupi (tersedia ' . self::rp(max($dana['tersedia'], 0))
-                . ', diminta ' . self::rp($p->nominal) . ').'
-                . ($p->status === 'antrean' ? ' Pengajuan tetap menunggu di antrean.' : ' Silakan masukkan ke antrean.');
-        }
-
-        if ($p->status === 'menunggu_review' && PengajuanPinjaman::where('status', 'antrean')->exists()) {
-            return 'Masih ada pengajuan dalam antrean yang harus didahulukan. Masukkan pengajuan ini ke antrean agar urutannya adil.';
-        }
-
-        if ($p->status === 'antrean') {
-            $pertama = PengajuanPinjaman::where('status', 'antrean')->orderBy('nomor_antrean')->first();
-            if ($pertama && $pertama->id !== $p->id) {
-                return "Pengajuan {$pertama->nama_anggota} (antrean nomor {$pertama->nomor_antrean}) masih didahulukan.";
-            }
-        }
-
-        return null;
+        return PengajuanPinjaman::where('status', 'antrean')
+            ->where('nomor_antrean', '<', $p->nomor_antrean)
+            ->orderBy('nomor_antrean')->pluck('nama_anggota')->all();
     }
 }
  

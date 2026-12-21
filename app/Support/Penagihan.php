@@ -199,19 +199,29 @@ class Penagihan
         });
     }
 
-    // ===== Mencairkan dana pengajuan yang sudah disetujui SuperAdmin =====
-    public static function cairkan(PengajuanPinjaman $pengajuan, string $tanggal, string $metode, ?string $catatan): PinjamanCair
+    // ===== Setujui & Cairkan (khusus SuperAdmin, satu langkah) =====
+    // Normalnya sesuai urutan antrean. Mendahulukan yang lain wajib disertai alasan.
+    public static function cairkan(PengajuanPinjaman $pengajuan, string $tanggal, string $metode, ?string $catatan, ?string $alasanPrioritas = null): PinjamanCair
     {
-        return DB::transaction(function () use ($pengajuan, $tanggal, $metode, $catatan) {
+        return DB::transaction(function () use ($pengajuan, $tanggal, $metode, $catatan, $alasanPrioritas) {
+            // Kunci seluruh antrean agar dua pencairan tidak memakai dana yang sama
+            PengajuanPinjaman::where('status', 'antrean')->lockForUpdate()->get();
             $pg = PengajuanPinjaman::whereKey($pengajuan->id)->lockForUpdate()->firstOrFail();
 
-            if ($pg->status !== 'disetujui_superadmin') {
-                throw new RuntimeException('Pengajuan ini belum disetujui SuperAdmin, atau dananya sudah dicairkan.');
+            if ($pg->status !== 'antrean') {
+                throw new RuntimeException('Pengajuan ini tidak berada di antrean (mungkin sudah diproses atau dibatalkan).');
             }
 
-            // Dana untuk pengajuan ini sudah dicadangkan, jadi sisa dana tidak boleh minus
-            if (Pinjaman::danaTersedia()['tersedia'] < 0) {
-                throw new RuntimeException('Dana koperasi sekarang tidak mencukupi untuk mencairkan pinjaman ini. Periksa simpanan dan pinjaman yang beredar.');
+            $tersedia = Pinjaman::danaTersedia()['tersedia'];
+            if ($tersedia < $pg->nominal) {
+                throw new RuntimeException('Dana koperasi belum mencukupi (tersedia ' . Pinjaman::rp(max($tersedia, 0))
+                    . ', diminta ' . Pinjaman::rp($pg->nominal) . '). Pengajuan tetap di antrean.');
+            }
+
+            $dilewati = Pinjaman::yangDilewati($pg);
+            $alasanPrioritas = $dilewati ? trim((string) $alasanPrioritas) : '';
+            if ($dilewati && $alasanPrioritas === '') {
+                throw new RuntimeException('Pengajuan ini bukan giliran pertama. Isi alasan mendahulukannya.');
             }
 
             $cair = Carbon::parse($tanggal)->startOfDay();
@@ -253,11 +263,21 @@ class Penagihan
             }
 
             $pg->status = 'cair';
+            $pg->alasan_prioritas = $alasanPrioritas ?: null;
+            $pg->catatan_superadmin = $catatan ?: null;
+            $pg->diproses_superadmin_id = $pelaku->id;
+            $pg->diproses_superadmin_nama = $pelaku->nama_lengkap;
+            $pg->diproses_superadmin_pada = now();
             $pg->save();
+
+            if ($dilewati) {
+                PengajuanLog::catat($pg->id, 'Didahulukan dari antrean',
+                    'Alasan: ' . $alasanPrioritas . ' Dilewati: ' . implode(', ', $dilewati) . '.');
+            }
 
             PengajuanLog::catat(
                 $pg->id,
-                'Dana dicairkan',
+                'Disetujui SuperAdmin & dana dicairkan',
                 Pinjaman::rp($pg->nominal) . ' pada ' . $cair->format('d/m/Y') . ' (' . self::METODE_CAIR[$pinjaman->metode_cair] . ').'
                     . ($catatan ? ' Catatan: ' . $catatan : '')
             );

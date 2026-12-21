@@ -44,15 +44,18 @@ class PembayaranController extends Controller
             $pinjamanAwal = $pilih->id;
         }
 
-        $awalBulan = today()->startOfMonth()->toDateString();
-        $akhirBulan = today()->endOfMonth()->toDateString();
+        $bulan = (string) $request->input('bulan');
+        if (! preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $bulan)) {
+            $bulan = today()->format('Y-m');
+        }
+        $awal = Carbon::createFromFormat('Y-m-d', $bulan . '-01');
 
         $riwayat = PembayaranPinjaman::with('pinjaman')
-            ->whereBetween('tanggal', [$awalBulan, $akhirBulan])
+            ->whereBetween('tanggal', [$awal->toDateString(), $awal->copy()->endOfMonth()->toDateString()])
             ->orderByDesc('tanggal')->orderByDesc('id')
-            ->limit(20)->get();
+            ->get();
 
-        return view('pembayaran.index', compact('daftarAnggota', 'userIdAwal', 'pinjamanAwal', 'riwayat'));
+        return view('pembayaran.index', compact('daftarAnggota', 'userIdAwal', 'pinjamanAwal', 'riwayat', 'bulan'));
     }
 
     // ===== Rincian tagihan per tanggal (dipakai kotak informasi di form) =====

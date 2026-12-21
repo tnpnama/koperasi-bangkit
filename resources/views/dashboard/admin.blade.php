@@ -126,7 +126,7 @@
             @if ($super)
                 <div class="panel-dash">
                     <div class="judul">
-                        <span>Menunggu Persetujuan @if ($jumlahMenunggu > 0)<span class="chip chip-oranye">{{ $jumlahMenunggu }}</span>@endif</span>
+                        <span>Antrean Persetujuan @if ($jumlahMenunggu > 0)<span class="chip chip-oranye">{{ $jumlahMenunggu }}</span>@endif</span>
                         <a href="{{ route('admin.persetujuan.index') }}">Lihat Semua →</a>
                     </div>
                     <div class="table-responsive">
@@ -139,17 +139,7 @@
                                         <td>{{ $p->labelJenis() }}</td>
                                         <td class="angka">{{ $rp($p->nominal) }}</td>
                                         <td class="text-nowrap">
-                                            <form method="POST" action="{{ route('admin.persetujuan.setujui', $p) }}" class="d-inline"
-                                                  onsubmit="return confirm('Setujui pinjaman {{ $p->labelJenis() }} {{ $rp($p->nominal) }} untuk {{ addslashes($p->nama_anggota) }}?')">
-                                                @csrf
-                                                <button type="submit" class="btn btn-success btn-mini">Setuju</button>
-                                            </form>
-                                            <form method="POST" action="{{ route('admin.persetujuan.tolak', $p) }}" class="d-inline form-tolak"
-                                                  data-nama="{{ $p->nama_anggota }}">
-                                                @csrf
-                                                <input type="hidden" name="catatan" value="">
-                                                <button type="submit" class="btn btn-outline-danger btn-mini">Tolak</button>
-                                            </form>
+                                            <a href="{{ route('admin.persetujuan.index') }}" class="btn btn-outline-dark btn-mini">Proses</a>
                                         </td>
                                     </tr>
                                 @empty
@@ -341,7 +331,6 @@
         <div><dt>Modal awal</dt><dd class="rin-hijau">+{{ $rp($dana['modal']) }}</dd></div>
         <div><dt>Pembayaran pinjaman masuk</dt><dd class="rin-hijau">+{{ $rp($dana['pembayaran']) }}</dd></div>
         <div><dt>Pinjaman sudah dicairkan</dt><dd class="rin-merah">-{{ $rp($dana['dicairkan']) }}</dd></div>
-        <div><dt>Disetujui, belum dicairkan</dt><dd class="rin-merah">-{{ $rp($dana['dicadangkan']) }}</dd></div>
         <div class="total"><dt>Dana tersedia</dt><dd class="{{ $dana['tersedia'] < 0 ? 'rin-merah' : '' }}">{{ $rp($dana['tersedia']) }}</dd></div>
     </dl>
     @if ($dana['tersedia'] < 0)
@@ -514,6 +503,6 @@
 </script>
 
 @if ($super)
-    @include('persetujuan._tolak-js')
+    
 @endif
 @endsection

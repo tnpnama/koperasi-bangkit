@@ -42,38 +42,26 @@
 
 <script>
 (function () {
-    var tingkat = @json(config('pinjaman.bulanan.tenor_maks'));
+    var tetap = {{ (int) config('pinjaman.bulanan.tenor') }};
     var sebrakanMaks = {{ (int) config('pinjaman.sebrakan.tenor_maks') }};
     var jenisEl = document.getElementById('jenis');
-    var nominalEl = document.getElementById('nominal');
     var tenorEl = document.getElementById('tenor');
     var labelEl = document.getElementById('labelTenor');
     var infoEl = document.getElementById('infoTenor');
 
-    function maksimal() {
-        if (jenisEl.value === 'sebrakan') { return sebrakanMaks; }
-        var n = parseInt(nominalEl.value, 10) || 0;
-        var batas = Object.keys(tingkat).map(Number).sort(function (a, b) { return a - b; });
-        for (var i = 0; i < batas.length; i++) {
-            if (n <= batas[i]) { return tingkat[batas[i]]; }
-        }
-        return tingkat[batas[batas.length - 1]];
-    }
-
     function perbarui() {
-        var m = maksimal();
-        if (jenisEl.value === 'sebrakan') {
-            labelEl.textContent = 'Batas waktu pelunasan (bulan)';
-            infoEl.textContent = 'Maksimal ' + m + ' bulan. Boleh dilunasi atau dicicil kapan saja sebelum batas waktu.';
-        } else {
-            labelEl.textContent = 'Lama cicilan (bulan)';
-            infoEl.textContent = 'Untuk nominal ini, maksimal ' + m + ' bulan. Semakin besar pinjaman, semakin lama cicilan yang diizinkan.';
-        }
-        tenorEl.max = m;
+        var sebrakan = jenisEl.value === 'sebrakan';
+        labelEl.textContent = sebrakan ? 'Batas waktu pelunasan (bulan)' : 'Lama cicilan (bulan)';
+        infoEl.textContent = sebrakan
+            ? 'Maksimal ' + sebrakanMaks + ' bulan. Boleh dilunasi atau dicicil kapan saja sebelum batas waktu.'
+            : 'Pinjaman Bulanan selalu dicicil ' + tetap + ' kali.';
+        tenorEl.max = sebrakan ? sebrakanMaks : tetap;
+        tenorEl.readOnly = !sebrakan;
+        if (!sebrakan) { tenorEl.value = tetap; }
+        else if (+tenorEl.value > sebrakanMaks) { tenorEl.value = sebrakanMaks; }
     }
 
     jenisEl.addEventListener('change', perbarui);
-    nominalEl.addEventListener('input', perbarui);
     perbarui();
 })();
 </script>

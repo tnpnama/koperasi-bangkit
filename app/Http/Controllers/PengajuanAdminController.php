@@ -10,34 +10,12 @@ use Illuminate\Support\Facades\DB;
 
 class PengajuanAdminController extends Controller
 {
-    // ===== Daftar =====
-    public function index(Request $request)
+    // ===== Daftar (tab dan pencarian diatur di halaman) =====
+    public function index()
     {
-        $query = PengajuanPinjaman::query();
+        $daftar = PengajuanPinjaman::orderByDesc('id')->get();
 
-        $status = (string) $request->input('status');
-        if (array_key_exists($status, config('pinjaman.status'))) {
-            $query->where('status', $status);
-        }
-
-        $jenis = (string) $request->input('jenis');
-        if (in_array($jenis, Pinjaman::JENIS, true)) {
-            $query->where('jenis', $jenis);
-        }
-
-        if ($cari = trim((string) $request->input('cari'))) {
-            $query->where('nama_anggota', 'like', "%{$cari}%");
-        }
-
-        $daftar = $query->orderByDesc('id')->paginate(10)->withQueryString();
-
-        $jumlah = [
-            'review'  => PengajuanPinjaman::where('status', 'menunggu_review')->count(),
-            'admin'   => PengajuanPinjaman::where('status', 'disetujui_admin')->count(),
-            'antrean' => PengajuanPinjaman::where('status', 'antrean')->count(),
-        ];
-
-        return view('pengajuan.index', compact('daftar', 'jumlah'));
+        return view('pengajuan.index', compact('daftar'));
     }
 
     // ===== Detail =====
@@ -49,42 +27,18 @@ class PengajuanAdminController extends Controller
         $saldo         = $pemohon->saldoSimpanan();
         $pinjamanAktif = (int) PengajuanPinjaman::where('user_id', $pemohon->id)->where('status', 'cair')->sum('nominal');
         $dana          = Pinjaman::danaTersedia();
-        $jumlahAntrean = PengajuanPinjaman::where('status', 'antrean')->count();
         $posisi        = Pinjaman::posisiAntrean($pengajuan);
-
-        $alasanBlok = in_array($pengajuan->status, ['menunggu_review', 'antrean'], true)
-            ? Pinjaman::alasanBelumBisaDisetujui($pengajuan, $dana)
-            : null;
+        $dilewati      = $pengajuan->status === 'antrean' ? Pinjaman::yangDilewati($pengajuan) : [];
 
         return view('pengajuan.show', compact(
-            'pengajuan', 'pemohon', 'saldo', 'pinjamanAktif', 'dana', 'jumlahAntrean', 'posisi', 'alasanBlok'
+            'pengajuan', 'pemohon', 'saldo', 'pinjamanAktif', 'dana', 'posisi', 'dilewati'
         ));
     }
 
     // ===== Keputusan =====
-    public function setujui(Request $request, PengajuanPinjaman $pengajuan)
-    {
-        return $this->jalankan($pengajuan, 'Pengajuan disetujui dan diteruskan ke SuperAdmin.', function ($p) use ($request) {
-            if ($alasan = Pinjaman::alasanBelumBisaDisetujui($p)) {
-                throw new \RuntimeException($alasan);
-            }
-
-            $p->status = 'disetujui_admin';
-            $p->nomor_antrean = null;
-            $this->isiAdmin($p, $request);
-            $p->save();
-
-            PengajuanLog::catat($p->id, 'Disetujui Admin, diteruskan ke SuperAdmin', $this->catatan($request) ?: null);
-        });
-    }
-
     public function antrean(Request $request, PengajuanPinjaman $pengajuan)
     {
-        return $this->jalankan($pengajuan, 'Pengajuan dimasukkan ke antrean.', function ($p) use ($request) {
-            if ($p->status === 'antrean') {
-                throw new \RuntimeException('Pengajuan ini sudah berada di antrean.');
-            }
-
+        return $this->jalankan($pengajuan, 'Pengajuan dimasukkan ke antrean, menunggu persetujuan SuperAdmin.', function ($p) use ($request) {
             $nomor = (int) PengajuanPinjaman::max('nomor_antrean') + 1;
 
             $p->status = 'antrean';
@@ -92,7 +46,7 @@ class PengajuanAdminController extends Controller
             $this->isiAdmin($p, $request);
             $p->save();
 
-            PengajuanLog::catat($p->id, "Dimasukkan ke antrean (nomor {$nomor})", $this->catatan($request) ?: null);
+            PengajuanLog::catat($p->id, "Diperiksa Admin, masuk antrean (nomor {$nomor})", $this->catatan($request) ?: null);
         });
     }
 
@@ -121,7 +75,7 @@ class PengajuanAdminController extends Controller
                 // Kunci barisnya agar dua Admin tidak memproses pengajuan yang sama bersamaan
                 $p = PengajuanPinjaman::whereKey($pengajuan->id)->lockForUpdate()->firstOrFail();
 
-                if (! in_array($p->status, ['menunggu_review', 'antrean'], true)) {
+                if ($p->status !== 'menunggu_review') {
                     throw new \RuntimeException('Pengajuan ini sudah diproses sebelumnya.');
                 }
 

@@ -93,9 +93,7 @@
                         $posisi = \App\Support\Pinjaman::posisiAntrean($p);
                         $keterangan = match ($p->status) {
                             'menunggu_review'      => 'Menunggu ditinjau pengurus.',
-                            'antrean'              => 'Dana koperasi belum cukup, Anda menunggu giliran.',
-                            'disetujui_admin'      => 'Disetujui pengurus, menunggu persetujuan Ketua.',
-                            'disetujui_superadmin' => 'Disetujui, menunggu pencairan dana.',
+                            'antrean'              => 'Masuk antrean, menunggu persetujuan Ketua.',
                             'ditolak'              => 'Ditolak' . ($p->alasanTolak() ? ': ' . $p->alasanTolak() : '.'),
                             default                => '',
                         };

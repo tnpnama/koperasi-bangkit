@@ -7,12 +7,13 @@
 @php
     $rp = fn ($n) => 'Rp ' . number_format($n, 0, ',', '.');
     $super = auth()->user()->isSuperadmin();
-    $bisaDiputuskan = in_array($pengajuan->status, ['menunggu_review', 'antrean'], true);
+    $bisaDiputuskan = $pengajuan->status === 'menunggu_review';
     $persen = str_replace('.', ',', config('pinjaman.jasa_persen'));
+    $danaCukup = $dana['tersedia'] >= $pengajuan->nominal;
 
-    // Dana pengajuan yang sudah disetujui sudah dicadangkan, jadi cukup bila sisa dana tidak minus
-    $sudahDicadangkan = in_array($pengajuan->status, ['disetujui_admin', 'disetujui_superadmin'], true);
-    $danaCukup = $sudahDicadangkan ? $dana['tersedia'] >= 0 : $dana['tersedia'] >= $pengajuan->nominal;
+    // Tahapan proses
+    $tahap = ['Diajukan', 'Diperiksa & antre', 'Disetujui & dicairkan', 'Lunas'];
+    $posisiTahap = ['menunggu_review' => 1, 'antrean' => 2, 'cair' => 3, 'lunas' => 4][$pengajuan->status] ?? null;
 @endphp
 <style>
     .tabel-info th { font-weight: 500; width: 48%; }
@@ -35,6 +36,14 @@
 @if ($pengajuan->user_id === auth()->id())
     <div class="alert alert-info py-2 small">
         Ini pengajuan dari akun Anda sendiri. Prosesnya tetap sama seperti pengajuan anggota lain, dan tercatat atas nama Anda.
+    </div>
+@endif
+
+@if ($posisiTahap)
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        @foreach ($tahap as $i => $t)
+            <span class="pill {{ $i < $posisiTahap ? 'pill-lunas' : ($i === $posisiTahap ? 'pill-belum' : 'pill-abu') }}">{{ $i + 1 }}. {{ $t }}</span>
+        @endforeach
     </div>
 @endif
 
@@ -90,12 +99,10 @@
                 <tr><th>Modal awal</th><td>{{ $rp($dana['modal']) }}</td></tr>
                 <tr><th>Pembayaran pinjaman masuk</th><td>+ {{ $rp($dana['pembayaran']) }}</td></tr>
                 <tr><th>Pinjaman yang sudah cair</th><td>− {{ $rp($dana['dicairkan']) }}</td></tr>
-                <tr><th>Disetujui, belum cair</th><td>− {{ $rp($dana['dicadangkan']) }}</td></tr>
                 <tr>
                     <th>Dana tersedia</th>
                     <td class="{{ $danaCukup ? 'text-success' : 'text-danger' }}">{{ $rp(max($dana['tersedia'], 0)) }}</td>
                 </tr>
-                <tr><th>Dalam antrean</th><td>{{ $jumlahAntrean }} pengajuan</td></tr>
             </table>
         </div>
     </div>
@@ -103,41 +110,20 @@
     <div class="col-lg-7">
         <div class="panel-dash" style="height:auto">
 
-            {{-- ===== 1. Keputusan Admin ===== --}}
+            {{-- ===== 1. Pemeriksaan Admin ===== --}}
             @if ($bisaDiputuskan)
-                <div class="judul"><span>Keputusan Admin</span></div>
+                <div class="judul"><span>Pemeriksaan Admin</span></div>
                 <div class="px-3 pb-3">
-                    <p class="small mb-2">Periksa kelayakan pengajuan: dana koperasi mencukupi dan tidak ada antrean yang harus didahulukan.</p>
-
-                    @if ($alasanBlok)
-                        <div class="alert alert-warning py-2 small">{{ $alasanBlok }}</div>
-                    @else
-                        <div class="alert alert-success py-2 small">Dana mencukupi dan tidak ada antrean yang mendahului. Pengajuan ini bisa disetujui.</div>
-                    @endif
-
+                    <p class="small mb-2">Periksa data dan kelayakan pengajuan. Yang lolos masuk antrean dan diputuskan SuperAdmin.</p>
                     <form method="POST">
                         @csrf
-                        <label class="form-label fw-bold small">
-                            Catatan Admin <span class="text-muted fw-normal">(opsional, wajib bila menolak)</span>
-                        </label>
-                        <textarea name="catatan" class="form-control mb-3" rows="3" maxlength="500"
-                                  placeholder="Tambahkan catatan jika diperlukan...">{{ old('catatan') }}</textarea>
-
+                        <label class="form-label fw-bold small">Catatan <span class="text-muted fw-normal">(opsional, wajib bila menolak)</span></label>
+                        <textarea name="catatan" class="form-control mb-3" rows="3" maxlength="500">{{ old('catatan') }}</textarea>
                         <div class="d-flex flex-wrap gap-2">
-                            <button type="submit" class="tb tb-gelap" @disabled($alasanBlok)
-                                    formaction="{{ route('admin.pengajuan.setujui', $pengajuan) }}">
-                                <i class="bi bi-check2"></i> Setujui &amp; Teruskan ke SuperAdmin
+                            <button type="submit" class="tb tb-gelap" formaction="{{ route('admin.pengajuan.antrean', $pengajuan) }}">
+                                <i class="bi bi-check2"></i> Setujui &amp; Masukkan Antrean
                             </button>
-
-                            @if ($pengajuan->status === 'menunggu_review')
-                                <button type="submit" class="tb tb-oranye"
-                                        formaction="{{ route('admin.pengajuan.antrean', $pengajuan) }}">
-                                    <i class="bi bi-hourglass-split"></i> Masukkan ke Antrean
-                                </button>
-                            @endif
-
-                            <button type="submit" class="tb tb-ungu"
-                                    formaction="{{ route('admin.pengajuan.tolak', $pengajuan) }}"
+                            <button type="submit" class="tb tb-ungu" formaction="{{ route('admin.pengajuan.tolak', $pengajuan) }}"
                                     onclick="return confirm('Tolak pengajuan ini?')">
                                 <i class="bi bi-x-lg"></i> Tolak Pengajuan
                             </button>
@@ -145,96 +131,29 @@
                     </form>
                 </div>
 
-            {{-- ===== 2. Keputusan SuperAdmin ===== --}}
-            @elseif ($pengajuan->status === 'disetujui_admin')
-                <div class="judul"><span>Keputusan SuperAdmin</span></div>
+            {{-- ===== 2. Antrean: hanya SuperAdmin yang bisa memutuskan ===== --}}
+            @elseif ($pengajuan->status === 'antrean')
+                <div class="judul"><span>Antrean ke-{{ $posisi }}</span></div>
                 <div class="px-3 pb-3">
                     <div class="small mb-2">
-                        Diteruskan oleh Admin: <strong>{{ $pengajuan->diproses_admin_nama }}</strong>
-                        ({{ $pengajuan->diproses_admin_pada?->format('d/m/Y H:i') }})
+                        Diperiksa oleh <strong>{{ $pengajuan->diproses_admin_nama ?: '-' }}</strong>
                         @if ($pengajuan->catatan_admin) <div class="text-muted">Catatan: {{ $pengajuan->catatan_admin }}</div> @endif
                     </div>
-
                     @if ($super)
-                        <form method="POST">
-                            @csrf
-                            <label class="form-label fw-bold small">
-                                Catatan SuperAdmin <span class="text-muted fw-normal">(opsional, wajib bila menolak)</span>
-                            </label>
-                            <textarea name="catatan" class="form-control mb-3" rows="3" maxlength="500"
-                                      placeholder="Tambahkan catatan jika diperlukan..."></textarea>
-
-                            <div class="d-flex flex-wrap gap-2">
-                                <button type="submit" class="tb tb-gelap" @disabled(! $danaCukup)
-                                        formaction="{{ route('admin.persetujuan.setujui', $pengajuan) }}"
-                                        onclick="return confirm('Setujui pinjaman ini?')">
-                                    <i class="bi bi-check2"></i> Setujui Pinjaman
-                                </button>
-                                <button type="submit" class="tb tb-ungu"
-                                        formaction="{{ route('admin.persetujuan.tolak', $pengajuan) }}"
-                                        onclick="return confirm('Tolak pengajuan ini?')">
-                                    <i class="bi bi-x-lg"></i> Tolak Pengajuan
-                                </button>
-                            </div>
-                            @unless ($danaCukup)
-                                <div class="small text-danger mt-2">Dana koperasi sekarang tidak mencukupi, jadi belum bisa disetujui.</div>
-                            @endunless
-                        </form>
+                        @unless ($danaCukup) <div class="alert alert-warning py-2 small">Dana koperasi belum mencukupi.</div> @endunless
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="button" class="tb tb-gelap btn-setujui" @disabled(! $danaCukup)
+                                    data-url="{{ route('admin.persetujuan.setujui', $pengajuan) }}" data-nama="{{ $pengajuan->nama_anggota }}"
+                                    data-jenis="{{ $pengajuan->labelJenis() }}" data-nominal="{{ $rp($pengajuan->nominal) }}" data-lewati="{{ implode(', ', $dilewati) }}">
+                                <i class="bi bi-cash-coin"></i> Setujui &amp; Cairkan
+                            </button>
+                            <button type="button" class="tb tb-ungu btn-tolak" data-url="{{ route('admin.persetujuan.tolak', $pengajuan) }}" data-nama="{{ $pengajuan->nama_anggota }}">
+                                <i class="bi bi-x-lg"></i> Tolak
+                            </button>
+                        </div>
                     @else
-                        <div class="alert alert-info py-2 small mb-0">
-                            Menunggu keputusan SuperAdmin. Persetujuan hanya bisa dilakukan dari akun SuperAdmin.
-                        </div>
+                        <div class="alert alert-info py-2 small mb-0">Menunggu keputusan SuperAdmin.</div>
                     @endif
-                </div>
-
-            {{-- ===== 3. Pencairan dana ===== --}}
-            @elseif ($pengajuan->status === 'disetujui_superadmin')
-                <div class="judul"><span>Pencairan Dana</span></div>
-                <div class="px-3 pb-3">
-                    <div class="alert alert-success py-2 small">
-                        Disetujui SuperAdmin <strong>{{ $pengajuan->diproses_superadmin_nama }}</strong>
-                        ({{ $pengajuan->diproses_superadmin_pada?->format('d/m/Y H:i') }}).
-                        @if ($pengajuan->catatan_superadmin) Catatan: {{ $pengajuan->catatan_superadmin }} @endif
-                    </div>
-
-                    <form method="POST" action="{{ route('admin.pengajuan.cairkan', $pengajuan) }}">
-                        @csrf
-                        <div class="row g-3 mb-3">
-                            <div class="col-md-6">
-                                <label class="form-label fw-bold small">Tanggal Pencairan</label>
-                                <input type="date" name="tanggal" class="form-control"
-                                       value="{{ old('tanggal', now()->toDateString()) }}"
-                                       min="{{ $pengajuan->created_at->toDateString() }}" max="{{ now()->toDateString() }}">
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label fw-bold small">Cara Pencairan</label>
-                                <select name="metode" class="form-select">
-                                    <option value="tunai" @selected(old('metode') === 'tunai')>Tunai</option>
-                                    <option value="transfer" @selected(old('metode') === 'transfer')>Transfer</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label fw-bold small">Catatan <span class="text-muted fw-normal">(opsional)</span></label>
-                            <input type="text" name="catatan" class="form-control" maxlength="255" value="{{ old('catatan') }}"
-                                   placeholder="Contoh: surat perjanjian sudah ditandatangani">
-                        </div>
-
-                        <div class="alert alert-light border small">
-                            @if ($pengajuan->jenis === 'bulanan')
-                                Jadwal <strong>{{ $pengajuan->tenor }} cicilan</strong> otomatis dibuat. Cicilan pertama jatuh tempo
-                                <strong>satu bulan setelah tanggal pencairan</strong>.
-                            @else
-                                Jatuh tempo pelunasan <strong>{{ $pengajuan->tenor }} bulan setelah tanggal pencairan</strong>.
-                                Anggota boleh membayar kapan saja sebelum itu.
-                            @endif
-                        </div>
-
-                        <button type="submit" class="tb tb-ungu"
-                                onclick="return confirm('Cairkan dana {{ $rp($pengajuan->nominal) }} untuk {{ addslashes($pengajuan->nama_anggota) }}? Setelah dicairkan, jadwal cicilan tidak bisa dibatalkan.')">
-                            <i class="bi bi-cash-coin"></i> Cairkan Dana
-                        </button>
-                    </form>
                 </div>
 
             {{-- ===== 4. Sudah selesai diputuskan ===== --}}
@@ -295,4 +214,6 @@
         </table>
     </div>
 </div>
+
+@if ($super && $pengajuan->status === 'antrean') @include('persetujuan._modal') @endif
 @endsection

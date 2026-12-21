@@ -25,11 +25,9 @@
         $posisi = \App\Support\Pinjaman::posisiAntrean($p);
         $info = match ($p->status) {
             'menunggu_review'      => ['alert-warning', 'Pengajuan Anda sudah masuk dan menunggu ditinjau pengurus.'],
-            'antrean'              => ['alert-info', 'Dana koperasi belum mencukupi. Anda berada di antrean ke-' . ($posisi ?? '?') . '.'],
-            'disetujui_admin'      => ['alert-info', 'Sudah disetujui pengurus, sekarang menunggu persetujuan Ketua (SuperAdmin).'],
-            'disetujui_superadmin' => ['alert-success', 'Pengajuan disetujui. Menunggu pencairan dana.'],
+            'antrean'              => ['alert-info', 'Sudah diperiksa pengurus. Anda berada di antrean ke-' . ($posisi ?? '?') . ', menunggu persetujuan Ketua.'],
             'cair'                 => ['alert-success', 'Dana sudah dicairkan.'],
-            'ditolak'              => ['alert-danger', 'Pengajuan ditolak.' . ($p->catatan_admin ? ' Alasan: ' . $p->catatan_admin : '')],
+            'ditolak'              => ['alert-danger', 'Pengajuan ditolak.' . ($p->alasanTolak() ? ' Alasan: ' . $p->alasanTolak() : '')],
             default                => null,
         };
     @endphp

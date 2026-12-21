@@ -34,7 +34,7 @@ class AppServiceProvider extends ServiceProvider
                 $perluData = PerubahanData::menungguUntuk($user)->count();
 
                 if ($user->isSuperadmin()) {
-                    $perluSetuju = PengajuanPinjaman::where('status', 'disetujui_admin')->count();
+                    $perluSetuju = PengajuanPinjaman::where('status', 'antrean')->count();
                 }
             }
 

@@ -257,6 +257,7 @@
         <div class="menu-group" id="{{ $grup['id'] }}">
             <div class="menu-label">{{ $grup['judul'] }}</div>
             @foreach ($grup['item'] as $item)
+                @continue($item[2] === 'admin.persetujuan.index' && ! $u->isSuperadmin())
                 @continue(($item[3] ?? false) && ! $u->isSuperadmin())
                 @if ($item[2])
                     <a class="menu-item {{ request()->routeIs($item[2], str_replace('.index', '.*', $item[2])) ? 'active' : '' }}" href="{{ route($item[2]) }}" data-label="{{ $item[0] }}">
@@ -336,7 +337,7 @@
                     @endif
                     @if ($perluSetuju > 0)
                         <a class="dropdown-item" href="{{ route('admin.persetujuan.index') }}">
-                            <span>Menunggu persetujuan SuperAdmin</span><b>{{ $perluSetuju }}</b>
+                            <span>Antrean menunggu persetujuan</span><b>{{ $perluSetuju }}</b>
                         </a>
                     @endif
                     @if ($perluData > 0)
