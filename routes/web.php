@@ -3,6 +3,8 @@
 use App\Http\Controllers\AkunController;
 use App\Http\Controllers\AnggotaController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CocokKasController;
+use App\Http\Controllers\DanaLainController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\KeuanganController;
 use App\Http\Controllers\LaporanController;
@@ -111,9 +113,17 @@ Route::middleware(['auth', MuatKonfigurasi::class, WajibGantiPassword::class])->
         // Riwayat Dana Koperasi (uang masuk dan keluar), satu menu dengan Neraca
         Route::get('/neraca/riwayat', [KeuanganController::class, 'riwayat'])->name('neraca.riwayat');
 
-        // Hitung SHU
+        // Biaya operasional dan pemasukan lain, Cocokkan Kas (satu menu dengan Neraca)
+        Route::get('/neraca/dana-lain', [DanaLainController::class, 'index'])->name('neraca.dana-lain');
+        Route::post('/neraca/dana-lain', [DanaLainController::class, 'store'])->name('neraca.dana-lain.simpan');
+        Route::post('/neraca/dana-lain/{dana}/batal', [DanaLainController::class, 'batalkan'])->whereNumber('dana')->name('neraca.dana-lain.batal');
+        Route::get('/neraca/cocok-kas/kas', [CocokKasController::class, 'kas'])->name('neraca.cocok-kas.kas');
+        Route::post('/neraca/cocok-kas', [CocokKasController::class, 'store'])->name('neraca.cocok-kas.simpan');
+
+        // Hitung SHU (per periode RAT)
         Route::get('/shu', [ShuController::class, 'index'])->name('shu.index');
-        Route::post('/shu', [ShuController::class, 'simpan'])->name('shu.simpan');
+        Route::post('/shu/{hasil}/bagikan', [ShuController::class, 'bagikan'])->whereNumber('hasil')->name('shu.bagikan');
+        Route::post('/shu/periode/{periode}/bagikan-semua', [ShuController::class, 'bagikanSemua'])->whereNumber('periode')->name('shu.bagikan-semua');
 
         // Ekspor Laporan (cetak/PDF dan Excel)
         Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
@@ -122,6 +132,7 @@ Route::middleware(['auth', MuatKonfigurasi::class, WajibGantiPassword::class])->
         Route::get('/laporan/simpanan', [LaporanController::class, 'simpanan'])->name('laporan.simpanan');
         Route::get('/laporan/piutang', [LaporanController::class, 'piutang'])->name('laporan.piutang');
         Route::get('/laporan/shu', [LaporanController::class, 'shu'])->name('laporan.shu');
+        Route::post('/laporan/catat', [LaporanController::class, 'catat'])->name('laporan.catat');
         Route::get('/laporan/pinjaman/{pinjaman}/{jenis}', [LaporanController::class, 'surat'])->name('laporan.surat');
 
         // Pengingat WhatsApp dan template pesannya
@@ -131,11 +142,13 @@ Route::middleware(['auth', MuatKonfigurasi::class, WajibGantiPassword::class])->
         Route::post('/pengingat-wa/template', [PengingatController::class, 'templateSimpan'])->name('pengingat.template.simpan');
         Route::get('/pengingat-wa/template/{template}/edit', [PengingatController::class, 'templateEdit'])->name('pengingat.template.edit');
         Route::put('/pengingat-wa/template/{template}', [PengingatController::class, 'templateUbah'])->name('pengingat.template.ubah');
+        Route::post('/pengingat-wa/template/{template}/bawaan', [PengingatController::class, 'templateBawaan'])->name('pengingat.template.bawaan');
         Route::delete('/pengingat-wa/template/{template}', [PengingatController::class, 'templateHapus'])->name('pengingat.template.hapus');
 
         // Khusus SuperAdmin
         Route::middleware('role:superadmin')->group(function () {
-            Route::delete('/shu/{tahun}', [ShuController::class, 'buka'])->whereNumber('tahun')->name('shu.buka');
+            Route::post('/shu/tutup', [ShuController::class, 'tutup'])->name('shu.tutup');
+            Route::delete('/shu/periode/{periode}', [ShuController::class, 'buka'])->whereNumber('periode')->name('shu.buka');
 
             Route::get('/persetujuan', [PersetujuanController::class, 'index'])->name('persetujuan.index');
             Route::post('/persetujuan/{pengajuan}/setujui', [PersetujuanController::class, 'setujui'])->name('persetujuan.setujui');
@@ -151,6 +164,10 @@ Route::middleware(['auth', MuatKonfigurasi::class, WajibGantiPassword::class])->
             // Konfigurasi Sistem
             Route::get('/konfigurasi', [KonfigurasiController::class, 'index'])->name('konfigurasi.index');
             Route::put('/konfigurasi', [KonfigurasiController::class, 'update'])->name('konfigurasi.update');
+            Route::post('/konfigurasi/kategori', [KonfigurasiController::class, 'kategoriSimpan'])->name('konfigurasi.kategori.simpan');
+            Route::put('/konfigurasi/kategori/{kategori}', [KonfigurasiController::class, 'kategoriUbah'])->whereNumber('kategori')->name('konfigurasi.kategori.ubah');
+            Route::post('/konfigurasi/kategori/{kategori}/aktif', [KonfigurasiController::class, 'kategoriAktif'])->whereNumber('kategori')->name('konfigurasi.kategori.aktif');
+            Route::put('/konfigurasi/periode-shu', [KonfigurasiController::class, 'periodeUbah'])->name('konfigurasi.periode.ubah');
         });
     });
 

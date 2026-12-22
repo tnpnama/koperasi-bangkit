@@ -9,4 +9,9 @@ class ShuTahunan extends Model
     protected $table = 'shu_tahunan';
 
     protected $guarded = [];
+
+    protected function casts(): array
+    {
+        return ['tanggal_bagi' => 'date'];
+    }
 }

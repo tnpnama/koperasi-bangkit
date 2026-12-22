@@ -24,9 +24,9 @@
 
 <div class="mb-3">
     <label class="form-label fw-bold small">Nominal Pinjaman (Rp)</label>
-    <input type="number" name="nominal" id="nominal" class="form-control" step="1"
+    <input type="text" inputmode="numeric" name="nominal" id="nominal" class="form-control" autocomplete="off" id="nominal" class="form-control" step="1"
            min="{{ config('pinjaman.min_nominal') }}" max="{{ config('pinjaman.maks_nominal') }}"
-           value="{{ $nominalNilai }}" placeholder="Contoh: 3000000">
+           value="{{ $nominalNilai }}" placeholder="Contoh: 3.000.000">
     <div class="form-text">
         Antara Rp {{ number_format(config('pinjaman.min_nominal'), 0, ',', '.') }}
         dan Rp {{ number_format(config('pinjaman.maks_nominal'), 0, ',', '.') }}.
@@ -60,6 +60,14 @@
         if (!sebrakan) { tenorEl.value = tetap; }
         else if (+tenorEl.value > sebrakanMaks) { tenorEl.value = sebrakanMaks; }
     }
+
+    var nominalEl = document.getElementById('nominal');
+    function titik() {
+        var angka = nominalEl.value.replace(/\D/g, '');
+        nominalEl.value = angka ? Number(angka).toLocaleString('id-ID') : '';
+    }
+    nominalEl.addEventListener('input', titik);
+    titik();
 
     jenisEl.addEventListener('change', perbarui);
     perbarui();

@@ -27,6 +27,23 @@ class Pengingat
         'ringkasan' => 'Ringkasan Simpanan dan Pinjaman',
     ];
 
+    // Template bawaan sistem (dipakai tombol "Kembalikan ke bawaan"): [jenis][nama] => isi
+    public const BAWAAN = [
+        'pengingat' => [
+            'Pengingat sopan'  => "Assalamualaikum Bapak/Ibu {nama}.\nKami dari {koperasi} mengingatkan tagihan Bapak/Ibu bulan {bulan}:\n{rincian}\n\nMohon dapat diselesaikan. Jika sudah membayar, abaikan pesan ini. Terima kasih.",
+            'Singkat'          => 'Halo {nama}, tagihan koperasi bulan {bulan} sebesar {total}. Terima kasih.',
+            'Sudah terlambat'  => "Assalamualaikum Bapak/Ibu {nama}.\nTagihan Bapak/Ibu di {koperasi} sudah melewati jatuh tempo:\n{rincian}\n\nMohon segera diselesaikan agar denda tidak bertambah. Jika ada kendala, silakan hubungi pengurus koperasi. Terima kasih.",
+        ],
+        'shu' => [
+            'Slip SHU lengkap' => "Assalamualaikum Bapak/Ibu {nama}.\nBerikut rincian SHU Bapak/Ibu dari {koperasi} untuk tahun {tahun}:\n{rincian}\n\nSHU dibagikan bersamaan dengan SHR menjelang Lebaran. Terima kasih atas partisipasi Bapak/Ibu di koperasi.",
+            'Slip SHU singkat' => 'Halo {nama}, SHU Anda tahun {tahun} dari {koperasi} sebesar {shu}. Terima kasih.',
+        ],
+        'ringkasan' => [
+            'Ringkasan lengkap' => "Assalamualaikum Bapak/Ibu {nama}.\nBerikut ringkasan simpanan dan pinjaman Bapak/Ibu di {koperasi} per {tanggal}:\n{rincian}\n\nTerima kasih.",
+            'Ringkasan singkat' => 'Halo {nama}, per {tanggal} total simpanan Anda {simpanan} dan sisa pinjaman {sisa_pinjaman}. Terima kasih.',
+        ],
+    ];
+
     // Tanda yang bisa dipakai di template, per jenis: tanda => keterangan
     private const TANDA = [
         'pengingat' => [
@@ -129,9 +146,9 @@ class Pengingat
     public static function rincianShu(int $wajib, int $jasa, int $shr, int $shu, int $tahun): string
     {
         return implode("\n", [
-            '- Simpanan wajib tahun ' . $tahun . ': ' . self::rp($wajib) . ' (' . Shu::PERSEN_WAJIB . '%)',
-            '- Jasa pinjaman: ' . self::rp($jasa) . ' (' . Shu::PERSEN_JASA . '%)',
-            '- SHR: ' . self::rp($shr) . ' (' . Shu::PERSEN_SHR . '%)',
+            '- Simpanan wajib tahun ' . $tahun . ': ' . self::rp($wajib) . ' (' . Shu::persen('wajib') . '%)',
+            '- Jasa pinjaman: ' . self::rp($jasa) . ' (' . Shu::persen('jasa') . '%)',
+            '- SHR: ' . self::rp($shr) . ' (' . Shu::persen('shr') . '%)',
             'SHU yang diterima: ' . self::rp($shu),
         ]);
     }
@@ -308,19 +325,19 @@ class Pengingat
     // =====================================================
 
     // Daftar anggota untuk satu jenis pesan
-    public static function daftarUntuk(string $jenis, Carbon $hari, int $tahun): array
+    public static function daftarUntuk(string $jenis, Carbon $hari, ?int $periodeId): array
     {
         return match ($jenis) {
-            'shu'       => self::daftarShu($tahun),
+            'shu'       => self::daftarShu($periodeId),
             'ringkasan' => self::daftarRingkasan($hari),
             default     => self::daftar($hari),
         };
     }
 
     // Slip SHU: hanya dari hasil yang sudah disimpan dan dikunci di Hitung SHU
-    public static function daftarShu(int $tahun): array
+    public static function daftarShu(?int $periodeId): array
     {
-        $baris = ShuTahunan::where('tahun', $tahun)->get();
+        $baris = $periodeId ? ShuTahunan::where('periode_id', $periodeId)->get() : collect();
         if ($baris->isEmpty()) {
             return [];
         }

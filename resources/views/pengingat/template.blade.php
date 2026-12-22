@@ -65,7 +65,7 @@
                 </div>
 
                 <button type="submit" class="tb tb-ungu"><i class="bi bi-check-lg"></i> Simpan Template</button>
-                <a href="{{ route('admin.pengingat.index', ['jenis' => $jenisAktif]) }}" class="btn btn-outline-dark ms-1">Batal</a>
+                <a href="{{ route('admin.pengingat.index', ['jenis' => $jenisAktif, 'tab' => 'template']) }}" class="btn btn-outline-dark ms-1">Batal</a>
             </form>
         </div>
     </div>

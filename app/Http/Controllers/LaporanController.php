@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\PeriodeShu;
 use App\Models\PinjamanCair;
+use App\Models\RiwayatCetak;
+use App\Support\Xlsx;
 use App\Support\Angsuran;
 use App\Support\Laporan;
 use App\Support\Penagihan;
@@ -13,20 +16,27 @@ class LaporanController extends Controller
     // ===== Pusat laporan =====
     public function index(Request $request)
     {
-        $cari = trim((string) $request->input('cari'));
-
-        $pinjaman = PinjamanCair::query()
-            ->when($cari !== '', fn ($q) => $q->where('nama_anggota', 'like', "%{$cari}%"))
-            ->orderByDesc('tanggal_cair')->orderByDesc('id')
-            ->limit(30)->get();
-
         return view('laporan.index', [
-            'pinjaman'    => $pinjaman,
-            'cari'        => $cari,
+            'pinjaman'    => PinjamanCair::orderByDesc('tanggal_cair')->orderByDesc('id')->get(),
+            'riwayat'     => RiwayatCetak::orderByDesc('id')->limit(100)->get(),
+            'periodeShu'  => PeriodeShu::where('status', 'ditutup')->orderByDesc('selesai')->get(),
             'bulan'       => now()->month,
             'tahun'       => now()->year,
             'daftarTahun' => range(now()->year, 2020),
         ]);
+    }
+
+    // Dipanggil dari halaman pratinjau tepat sebelum jendela cetak dibuka
+    public function catat(Request $request)
+    {
+        $data = $request->validate([
+            'jenis'   => ['required', 'in:neraca,buku-kas,simpanan,piutang,shu,surat-perjanjian,surat-piutang'],
+            'judul'   => ['required', 'string', 'max:250'],
+            'periode' => ['nullable', 'string', 'max:250'],
+        ]);
+        RiwayatCetak::catat($data['jenis'], $data['judul'], $data['periode'] ?? null, 'cetak');
+
+        return response()->json(['ok' => true]);
     }
 
     // ===== Laporan-laporan =====
@@ -34,34 +44,37 @@ class LaporanController extends Controller
     {
         [$bulan, $tahun] = $this->periode($request);
 
-        return $this->tampilkan(Laporan::neraca($bulan, $tahun), $request);
+        return $this->tampilkan(Laporan::neraca($bulan, $tahun), $request, 'neraca');
     }
 
     public function bukuKas(Request $request)
     {
         [$bulan, $tahun] = $this->periode($request);
 
-        return $this->tampilkan(Laporan::bukuKas($bulan, $tahun), $request);
+        return $this->tampilkan(Laporan::bukuKas($bulan, $tahun), $request, 'buku-kas');
     }
 
     public function simpanan(Request $request)
     {
-        return $this->tampilkan(Laporan::simpanan(), $request);
+        return $this->tampilkan(Laporan::simpanan(), $request, 'simpanan');
     }
 
     public function piutang(Request $request)
     {
-        return $this->tampilkan(Laporan::piutang(), $request);
+        return $this->tampilkan(Laporan::piutang(), $request, 'piutang');
     }
 
     public function shu(Request $request)
     {
-        $tahun = (int) $request->input('tahun', now()->year);
-        if ($tahun < 2020 || $tahun > now()->year) {
-            $tahun = now()->year;
+        $periodeId = $request->integer('periode') ?: null;
+
+        // Kartu lama di halaman Ekspor mengirim tahun: pakai periode tertutup pada tahun itu kalau ada
+        if (! $periodeId && $request->filled('tahun')) {
+            $periodeId = \App\Models\PeriodeShu::where('status', 'ditutup')
+                ->whereYear('selesai', (int) $request->input('tahun'))->orderByDesc('id')->value('id');
         }
 
-        return $this->tampilkan(Laporan::shu($tahun), $request);
+        return $this->tampilkan(Laporan::shu($periodeId), $request, 'shu');
     }
 
     // ===== Surat untuk satu pinjaman =====
@@ -84,6 +97,9 @@ class LaporanController extends Controller
             'hari'       => $hari,
             'persenJasa' => str_replace('.', ',', (string) config('pinjaman.jasa_persen')),
             'persenDenda' => str_replace('.', ',', (string) Penagihan::persenDenda()),
+            'peringatan' => $jenis === 'perjanjian'
+                ? ['Pasal-pasal di surat ini adalah contoh dasar dari ketentuan koperasi. Baca dan sesuaikan dulu (klik teksnya) sebelum dicetak untuk ditandatangani.']
+                : ['Denda dihitung per hari ini dan bisa bertambah kalau tagihan belum dilunasi. Cetak ulang kalau tanggalnya sudah lewat.'],
         ]);
     }
 
@@ -108,23 +124,37 @@ class LaporanController extends Controller
         return [$bulan, $tahun];
     }
 
-    // format=csv mengunduh Excel, selain itu tampil untuk dicetak
-    private function tampilkan(array $laporan, Request $request)
+    // format=xlsx mengunduh Excel, selain itu tampil untuk dicetak
+    private function tampilkan(array $laporan, Request $request, string $jenis)
     {
         $koperasi = config('koperasi.nama', 'Koperasi Bangkit SMKN 1 Rajadesa');
+        $format = $request->input('format');
 
-        if ($request->input('format') === 'csv') {
+        if ($format === 'xlsx') {
+            RiwayatCetak::catat($jenis, $laporan['judul'], $laporan['periode'], 'xlsx');
+            $isi = Xlsx::dariLaporan($laporan, $koperasi);
+            $nama = Laporan::namaBerkas($laporan['judul'], $laporan['periode']) . '.xlsx';
+
+            return response()->streamDownload(function () use ($isi) {
+                echo $isi;
+            }, $nama, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+        }
+
+        if ($format === 'csv') {   // tautan lama
+            RiwayatCetak::catat($jenis, $laporan['judul'], $laporan['periode'], 'xlsx');
             $teks = Laporan::csv($laporan, $koperasi);
             $nama = Laporan::namaBerkas($laporan['judul'], $laporan['periode']) . '.csv';
 
             return response()->streamDownload(function () use ($teks) {
-                echo "\xEF\xBB\xBF" . $teks;   // tanda UTF-8 supaya huruf dan angka terbaca benar di Excel
+                echo "\xEF\xBB\xBF" . $teks;
             }, $nama, ['Content-Type' => 'text/csv; charset=UTF-8']);
         }
 
         return view('laporan.cetak', [
-            'laporan'   => $laporan,
-            'unduhUrl'  => $request->fullUrlWithQuery(['format' => 'csv']),
+            'laporan'    => $laporan,
+            'jenis'      => $jenis,
+            'peringatan' => $laporan['peringatan'] ?? [],
+            'unduhUrl'   => $request->fullUrlWithQuery(['format' => 'xlsx']),
         ]);
     }
 }

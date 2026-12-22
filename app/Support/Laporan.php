@@ -131,31 +131,33 @@ class Laporan
     //  MENYUSUN LAPORAN (murni)
     // =====================================================
 
-    public static function susunNeraca(array $perJenis, array $labelJenis, int $modal, int $jasaDiterima, int $kas, int $piutang, string $periode): array
+    // $n: hasil Neraca::hitung()
+    public static function susunNeraca(array $n, array $labelJenis, string $periode): array
     {
-        $aktiva = [['Kas', $kas], ['Piutang pinjaman anggota', $piutang]];
-        $totalAktiva = $kas + $piutang;
+        $aktiva = [['Kas', $n['kas']], ['Piutang pinjaman anggota', $n['piutang']]];
 
         $pasiva = [];
-        foreach ($perJenis as $j => $n) {
-            $pasiva[] = [$labelJenis[$j] ?? $j, $n];
+        foreach ($n['perJenis'] as $j => $v) {
+            $pasiva[] = [$labelJenis[$j] ?? $j, $v];
         }
-        $pasiva[] = ['Modal awal koperasi', $modal];
-        $pasiva[] = ['SHU berjalan (jasa dan denda diterima, belum dibagi)', $jasaDiterima];
-        $totalPasiva = array_sum($perJenis) + $modal + $jasaDiterima;
+        $pasiva[] = ['Modal awal koperasi', $n['modal']];
+        $pasiva[] = ['SHU berjalan (jasa dan pemasukan lain, dikurangi biaya dan SHU yang sudah dibagikan)', $n['shuBerjalan']];
 
         return [
             'judul'      => 'Neraca Koperasi',
             'periode'    => $periode,
             'orientasi'  => 'portrait',
             'tabel'      => [
-                ['judul' => 'Aktiva', 'kolom' => [['Keterangan', 'teks'], ['Jumlah', 'rp']], 'baris' => $aktiva, 'jumlah' => ['Total Aktiva', $totalAktiva]],
-                ['judul' => 'Pasiva', 'kolom' => [['Keterangan', 'teks'], ['Jumlah', 'rp']], 'baris' => $pasiva, 'jumlah' => ['Total Pasiva', $totalPasiva]],
+                ['judul' => 'Aktiva (Harta Koperasi)', 'kolom' => [['Keterangan', 'teks'], ['Jumlah', 'rp']], 'baris' => $aktiva, 'jumlah' => ['Total Aktiva', $n['totalAktiva']]],
+                ['judul' => 'Pasiva (Sumber Dana)', 'kolom' => [['Keterangan', 'teks'], ['Jumlah', 'rp']], 'baris' => $pasiva, 'jumlah' => ['Total Pasiva', $n['totalPasiva']]],
             ],
+            'peringatan' => array_values(array_filter([
+                $n['totalAktiva'] === $n['totalPasiva']
+                    ? null
+                    : 'Total Aktiva dan Total Pasiva berbeda ' . self::rp(abs($n['totalAktiva'] - $n['totalPasiva'])) . '. Periksa catatan transaksi sebelum laporan ini dicetak.',
+                'Angka dihitung dari catatan di sistem. Kecocokan dengan uang yang sebenarnya dicek lewat Cocokkan Kas di menu Neraca Keuangan.',
+            ])),
             'catatan'    => [
-                $totalAktiva === $totalPasiva
-                    ? 'Neraca seimbang: Total Aktiva sama dengan Total Pasiva.'
-                    : 'Perhatian: Total Aktiva dan Total Pasiva berbeda ' . self::rp(abs($totalAktiva - $totalPasiva)) . '. Periksa catatan transaksi.',
                 'Pembagian jasa dan pokok pada cicilan adalah perkiraan menurut perbandingan pokok terhadap total tagihan pinjaman.',
             ],
         ];
@@ -190,7 +192,8 @@ class Laporan
                 'baris'  => $baris,
                 'jumlah' => ['Total', '', '', $masuk, $keluar, $saldo],
             ]],
-            'catatan'   => ['Setoran Simpanan Wajib dan SHR dalam satu bulan digabung per jenis. Rinciannya per anggota ada di menu Neraca Keuangan, tab Riwayat Dana.'],
+            'peringatan' => ['Setoran Simpanan Wajib dan SHR dalam satu bulan digabung per jenis. Rincian per anggota ada di menu Neraca Keuangan, tab Riwayat Dana.'],
+            'catatan'   => [],
         ];
     }
 
@@ -251,8 +254,9 @@ class Laporan
     }
 
     // $baris dari Shu::hitung / ShuTahunan: [['nama','wajib','jasa','shr','shu'], ...]
-    public static function susunShu(array $baris, int $tahun, bool $resmi): array
+    public static function susunShu(array $baris, string $namaPeriode, bool $resmi, ?array $persen = null): array
     {
+        $persen ??= Shu::persenSekarang();
         $isi = [];
         foreach ($baris as $i => $b) {
             $isi[] = [$i + 1, $b['nama'], $b['wajib'], $b['jasa'], $b['shr'], $b['shu']];
@@ -260,8 +264,9 @@ class Laporan
         $t = Shu::total($baris);
 
         return [
-            'judul'     => 'Laporan SHU Tahun ' . $tahun,
-            'periode'   => $resmi ? 'Hasil resmi tersimpan' : 'Hitungan sementara, belum disimpan',
+            'judul'     => 'Laporan SHU ' . $namaPeriode,
+            'periode'   => $namaPeriode,
+            'peringatan' => $resmi ? [] : ['Ini hitungan sementara karena periode belum ditutup. Angka bisa berubah. Tutup Buku dulu di menu Hitung SHU kalau laporan ini akan dibagikan.'],
             'orientasi' => 'portrait',
             'tabel'     => [[
                 'judul'  => '',
@@ -270,7 +275,7 @@ class Laporan
                 'jumlah' => ['', 'Total', $t['wajib'], $t['jasa'], $t['shr'], $t['shu']],
             ]],
             'catatan'   => [
-                'SHU = (Simpanan Wajib x ' . Shu::PERSEN_WAJIB . '%) + (Jasa Pinjaman x ' . Shu::PERSEN_JASA . '%) + (SHR x ' . Shu::PERSEN_SHR . '%), dihitung dari catatan tahun ' . $tahun . '.',
+                'SHU = (Simpanan Wajib x ' . $persen['wajib'] . '%) + (Jasa Pinjaman x ' . $persen['jasa'] . '%) + (SHR x ' . $persen['shr'] . '%), dihitung dari catatan periode ' . $namaPeriode . '.',
             ],
         ];
     }
@@ -287,41 +292,9 @@ class Laporan
 
     public static function neraca(int $bulan, int $tahun): array
     {
-        $namaBulan = config('koperasi.nama_bulan');
-        $periodeIni = $bulan === now()->month && $tahun === now()->year;
-        $akhirBulan = Carbon::create($tahun, $bulan, 1)->endOfMonth();
-        $sampai = ($periodeIni ? today() : $akhirBulan)->toDateString();
+        $n = Neraca::hitung($bulan, $tahun);
 
-        $perJenis = array_fill_keys(Simpanan::JENIS, 0);
-        foreach (Simpanan::saldoSemua($tahun * 100 + $bulan, $sampai) as $saldo) {
-            foreach (Simpanan::JENIS as $j) {
-                $perJenis[$j] += $saldo[$j];
-            }
-        }
-
-        $modal = (int) config('pinjaman.modal_awal');
-        $dicairkan = (int) PinjamanCair::whereDate('tanggal_cair', '<=', $sampai)->sum('nominal');
-
-        $masuk = 0;
-        $pokokKembali = 0;
-        $pembayaran = \App\Models\PembayaranPinjaman::with('pinjaman:id,nominal,total_bayar')
-            ->whereDate('tanggal', '<=', $sampai)->get();
-
-        foreach ($pembayaran as $b) {
-            $masuk += (int) $b->jumlah;
-            $p = $b->pinjaman;
-            if ($p && $p->total_bayar > 0) {
-                $pokokKembali += (int) round($b->untuk_tagihan * $p->nominal / $p->total_bayar);
-            }
-        }
-
-        $jasaDiterima = $masuk - $pokokKembali;
-        $kas = array_sum($perJenis) + $modal + $masuk - $dicairkan;
-        $piutang = $dicairkan - $pokokKembali;
-
-        $periode = 'Per ' . self::tglTeks(Carbon::parse($sampai));
-
-        return self::susunNeraca($perJenis, config('koperasi.jenis_simpanan'), $modal, $jasaDiterima, $kas, $piutang, $periode);
+        return self::susunNeraca($n, config('koperasi.jenis_simpanan'), 'Per ' . self::tglTeks(Carbon::parse($n['sampai'])));
     }
 
     public static function bukuKas(int $bulan, int $tahun): array
@@ -389,19 +362,23 @@ class Laporan
         return self::susunPiutang($baris, 'Per ' . self::tglTeks($hari));
     }
 
-    public static function shu(int $tahun): array
+    // $periodeId kosong = periode yang sedang berjalan (hitungan sementara)
+    public static function shu(?int $periodeId = null): array
     {
-        $tersimpan = ShuTahunan::where('tahun', $tahun)->orderBy('nama_anggota')->get();
+        $periode = $periodeId ? \App\Models\PeriodeShu::find($periodeId) : null;
 
-        if ($tersimpan->isNotEmpty()) {
-            $baris = $tersimpan->map(fn ($r) => [
+        if ($periode && $periode->ditutup()) {
+            $baris = ShuTahunan::where('periode_id', $periode->id)->orderBy('nama_anggota')->get()->map(fn ($r) => [
                 'nama' => $r->nama_anggota, 'wajib' => (int) $r->total_sim_wajib, 'jasa' => (int) $r->total_jasa_pinjaman,
                 'shr' => (int) $r->total_shr, 'shu' => (int) $r->shu_diterima,
             ])->all();
 
-            return self::susunShu($baris, $tahun, true);
+            return self::susunShu($baris, $periode->nama, true,
+                ['wajib' => (float) $periode->persen_wajib, 'jasa' => (float) $periode->persen_jasa, 'shr' => (float) $periode->persen_shr]);
         }
 
-        return self::susunShu(Shu::hitung($tahun), $tahun, false);
+        $periode ??= \App\Models\PeriodeShu::berjalan();
+
+        return self::susunShu(Shu::hitungPeriode($periode->mulai, null), $periode->nama, false);
     }
 }

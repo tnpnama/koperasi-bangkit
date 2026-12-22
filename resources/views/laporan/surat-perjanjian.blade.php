@@ -9,6 +9,8 @@
 @endphp
 
 @section('title', 'Surat Perjanjian Pinjaman ' . $p->nama_anggota)
+@section('jenis-log', 'surat-perjanjian')
+@section('periode-log', 'Nomor ' . $nomor)
 
 @section('gaya')
 <style>
@@ -22,15 +24,11 @@
 @endsection
 
 @section('content')
-    <div class="layar-saja">
-        Isi pasal di bawah adalah contoh dasar yang disusun dari ketentuan koperasi. Sebaiknya dibaca dan disesuaikan oleh pengurus sebelum dipakai untuk ditandatangani.
-    </div>
-
-    <h1>Surat Perjanjian Pinjaman</h1>
-    <div class="periode">Nomor: {{ $nomor }}</div>
+    <h1 class="sunting" data-satu-baris>Surat Perjanjian Pinjaman</h1>
+    <div class="periode"><span class="sunting" data-satu-baris>Nomor: {{ $nomor }}</span></div>
 
     <div class="isi">
-        <p>Pada hari ini, tanggal {{ $tglTeks($p->tanggal_cair) }}, yang bertanda tangan di bawah ini:</p>
+        <p class="sunting">Pada hari ini, tanggal <span class="kunci">{{ $tglTeks($p->tanggal_cair) }}</span>, yang bertanda tangan di bawah ini:</p>
 
         <table class="data">
             <tr><td colspan="3"><strong>Pihak Pertama</strong></td></tr>
@@ -43,9 +41,9 @@
             <tr><td>No. HP</td><td>:</td><td>{{ $anggota->no_hp }}</td></tr>
         </table>
 
-        <p style="margin-top:10px">Kedua pihak sepakat mengadakan perjanjian pinjaman dengan ketentuan sebagai berikut.</p>
+        <p class="sunting" style="margin-top:10px">Kedua pihak sepakat mengadakan perjanjian pinjaman dengan ketentuan sebagai berikut.</p>
 
-        <div class="pasal">Pasal 1: Pinjaman</div>
+        <div class="pasal sunting" data-satu-baris>Pasal 1: Pinjaman</div>
         <table class="data">
             <tr><td>Jenis pinjaman</td><td>:</td><td>{{ $p->labelJenis() }}</td></tr>
             <tr><td>Pokok pinjaman</td><td>:</td><td>{{ $rp($p->nominal) }}</td></tr>
@@ -57,23 +55,23 @@
             @endif
         </table>
 
-        <div class="pasal">Pasal 2: Pembayaran</div>
+        <div class="pasal sunting" data-satu-baris>Pasal 2: Pembayaran</div>
         <ol>
-            <li>Pihak Kedua membayar sesuai jadwal pada lampiran surat ini.</li>
-            <li>Pembayaran dilakukan melalui pemotongan gaji oleh bendahara sekolah, atau secara tunai atau transfer kepada bendahara koperasi.</li>
-            <li>Pihak Kedua menyetujui skema pemotongan gaji sebagaimana disepakati saat bergabung sebagai anggota koperasi.</li>
+            <li class="sunting">Pihak Kedua membayar sesuai jadwal pada lampiran surat ini.</li>
+            <li class="sunting">Pembayaran dilakukan melalui pemotongan gaji oleh bendahara sekolah, atau secara tunai atau transfer kepada bendahara koperasi.</li>
+            <li class="sunting">Pihak Kedua menyetujui skema pemotongan gaji sebagaimana disepakati saat bergabung sebagai anggota koperasi.</li>
         </ol>
 
-        <div class="pasal">Pasal 3: Keterlambatan</div>
-        <p>Pembayaran yang melewati jatuh tempo dikenakan denda sebesar {{ $persenDenda }}% per bulan keterlambatan, dan bertambah setiap bulan sampai dilunasi. Pembayaran denda tetap memerlukan persetujuan Pihak Kedua.</p>
+        <div class="pasal sunting" data-satu-baris>Pasal 3: Keterlambatan</div>
+        <p class="sunting">Pembayaran yang melewati jatuh tempo dikenakan denda sebesar <span class="kunci">{{ $persenDenda }}%</span> per bulan keterlambatan, dan bertambah setiap bulan sampai dilunasi. Pembayaran denda tetap memerlukan persetujuan Pihak Kedua.</p>
 
-        <div class="pasal">Pasal 4: Penyelesaian</div>
-        <p>Hal yang belum diatur dalam surat ini diselesaikan secara musyawarah sesuai ketentuan koperasi.</p>
+        <div class="pasal sunting" data-satu-baris>Pasal 4: Penyelesaian</div>
+        <p class="sunting">Hal yang belum diatur dalam surat ini diselesaikan secara musyawarah sesuai ketentuan koperasi.</p>
 
-        <p style="margin-top:10px">Demikian surat perjanjian ini dibuat dan disetujui oleh kedua pihak.</p>
+        <p class="sunting" style="margin-top:10px">Demikian surat perjanjian ini dibuat dan disetujui oleh kedua pihak.</p>
     </div>
 
-    <h2>Lampiran: Jadwal Pembayaran</h2>
+    <h2 class="sunting" data-satu-baris>Lampiran: Jadwal Pembayaran</h2>
     <table>
         <thead>
             <tr><th>Cicilan ke</th><th class="tgl">Jatuh Tempo</th><th class="angka">Jumlah</th></tr>
@@ -94,19 +92,19 @@
 @section('tanda-tangan')
     <div class="ttd">
         <div class="kolom">
-            <div>Pihak Kedua (Peminjam)</div>
+            <div class="sunting" data-satu-baris>Pihak Kedua (Peminjam)</div>
             <div class="ruang"></div>
-            <span class="garis">{{ $anggota->nama_lengkap }}</span>
+            <span class="garis sunting" data-satu-baris>{{ $anggota->nama_lengkap }}</span>
         </div>
         <div class="kolom">
-            <div>Bendahara</div>
+            <div class="sunting" data-satu-baris>Bendahara</div>
             <div class="ruang"></div>
-            <span class="garis">{{ config('koperasi.bendahara') ?: '(................................)' }}</span>
+            <span class="garis sunting" data-satu-baris>{{ config('koperasi.bendahara') ?: '(................................)' }}</span>
         </div>
         <div class="kolom">
-            <div>Mengetahui, Ketua</div>
+            <div class="sunting" data-satu-baris>Mengetahui, Ketua</div>
             <div class="ruang"></div>
-            <span class="garis">{{ config('koperasi.ketua') ?: '(................................)' }}</span>
+            <span class="garis sunting" data-satu-baris>{{ config('koperasi.ketua') ?: '(................................)' }}</span>
         </div>
     </div>
 @endsection

@@ -134,6 +134,7 @@
                     @foreach (['setor_pokok', 'setor_wajib', 'setor_shr', 'setor_sukarela'] as $k)
                         <tr><td>{{ $kat[$k][0] }}</td><td>{{ $strip($per[$k]) }}</td></tr>
                     @endforeach
+                    <tr><td>Pemasukan Lain</td><td>{{ $strip($per['masuk_lain']) }}</td></tr>
                     <tr><td>Pembayaran Pinjaman</td><td>{{ $strip($per['bayar_pinjaman']) }}</td></tr>
                     <tr class="sub"><td>Pokok yang kembali (perkiraan)</td><td>{{ $strip($ringkas['pokok']) }}</td></tr>
                     <tr class="sub"><td>Jasa (perkiraan)</td><td>{{ $strip($ringkas['jasa']) }}</td></tr>
@@ -151,6 +152,8 @@
                 <thead><tr><th>Tujuan</th><th>Jumlah</th></tr></thead>
                 <tbody>
                     <tr><td>Pencairan Pinjaman</td><td>{{ $strip($per['cair_pinjaman']) }}</td></tr>
+                    <tr><td>Biaya Operasional</td><td>{{ $strip($per['biaya']) }}</td></tr>
+                    <tr><td>Pembagian SHU</td><td>{{ $strip($per['bagi_shu']) }}</td></tr>
                     @foreach (['tarik_pokok', 'tarik_wajib', 'tarik_shr', 'tarik_sukarela'] as $k)
                         <tr><td>{{ $kat[$k][0] }}</td><td>{{ $strip($per[$k]) }}</td></tr>
                     @endforeach

@@ -4,16 +4,19 @@
 @section('orientasi', $laporan['orientasi'])
 @section('kelas-kertas', $laporan['orientasi'] === 'landscape' ? 'lebar' : '')
 
+@section('jenis-log', $jenis)
+@section('periode-log', $laporan['periode'])
+
 @section('tombol')
-    <a class="tombol" href="{{ $unduhUrl }}">Unduh Excel (CSV)</a>
+    <a class="tombol hijau" href="{{ $unduhUrl }}">Unduh Excel (.xlsx)</a>
 @endsection
 
 @section('content')
-    <h1>{{ $laporan['judul'] }}</h1>
-    <div class="periode">{{ $laporan['periode'] }}</div>
+    <h1 class="sunting" data-satu-baris>{{ $laporan['judul'] }}</h1>
+    <div class="periode sunting" data-satu-baris>{{ $laporan['periode'] }}</div>
 
     @foreach ($laporan['tabel'] as $t)
-        @if (! empty($t['judul'])) <h2>{{ $t['judul'] }}</h2> @endif
+        @if (! empty($t['judul'])) <h2 class="sunting" data-satu-baris>{{ $t['judul'] }}</h2> @endif
         <table>
             <thead>
                 <tr>
@@ -46,7 +49,7 @@
 
     @if (! empty($laporan['catatan']))
         <div class="catatan">
-            @foreach ($laporan['catatan'] as $c) <p>{{ $c }}</p> @endforeach
+            @foreach ($laporan['catatan'] as $c) <p class="sunting">{{ $c }}</p> @endforeach
         </div>
     @endif
 @endsection

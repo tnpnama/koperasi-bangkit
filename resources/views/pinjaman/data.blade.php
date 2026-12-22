@@ -59,7 +59,7 @@
                         <tr data-nama="{{ mb_strtolower($p->nama_anggota) }}" data-jenis="{{ $p->jenis }}" data-tab="{{ $status === 'terlambat' ? 'aktif terlambat' : $status }}"
                             data-total="{{ $p->total_bayar }}" data-sisa="{{ $p->sisaTagihan() }}" data-persen="{{ $persen }}">
                             <td class="no"></td>
-                            <td><a href="{{ route('admin.pinjaman.show', $p) }}" class="text-decoration-none">{{ $p->nama_anggota }}</a></td>
+                            <td>{{ $p->nama_anggota }}</td>
                             <td>{{ $p->labelJenis() }}</td>
                             <td class="text-end text-nowrap">{{ $rp($p->total_bayar) }}</td>
                             <td class="text-end text-nowrap">{{ $rp($p->sisaTagihan()) }}</td>

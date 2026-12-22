@@ -3,6 +3,8 @@
 namespace App\Support;
 
 use App\Models\PembayaranPinjaman;
+use App\Models\ShuTahunan;
+use App\Models\TransaksiDana;
 use App\Models\PenarikanSimpanan;
 use App\Models\PinjamanCair;
 use App\Models\TransaksiSimpanan;
@@ -30,7 +32,10 @@ class Keuangan
         'setor_shr'      => ['SHR', 'masuk'],
         'setor_sukarela' => ['Simpanan Lainnya', 'masuk'],
         'bayar_pinjaman' => ['Pembayaran Pinjaman', 'masuk'],
+        'masuk_lain'     => ['Pemasukan Lain', 'masuk'],
         'cair_pinjaman'  => ['Pencairan Pinjaman', 'keluar'],
+        'biaya'          => ['Biaya Operasional', 'keluar'],
+        'bagi_shu'       => ['Pembagian SHU', 'keluar'],
         'tarik_pokok'    => ['Tarik Simpanan Pokok', 'keluar'],
         'tarik_wajib'    => ['Tarik Simpanan Wajib', 'keluar'],
         'tarik_shr'      => ['Tarik SHR', 'keluar'],
@@ -162,7 +167,22 @@ class Keuangan
         $bayar = (int) PembayaranPinjaman::whereDate('tanggal', '<=', $sampai)->sum('jumlah');
         $cair  = (int) PinjamanCair::whereDate('tanggal_cair', '<=', $sampai)->sum('nominal');
 
-        return (int) config('pinjaman.modal_awal') + $setoran - $tarik + $bayar - $cair;
+        return (int) config('pinjaman.modal_awal') + $setoran - $tarik + $bayar - $cair
+            + self::danaLainSampai($sampai, 'masuk') - self::danaLainSampai($sampai, 'keluar') - self::shuDibagikanSampai($sampai);
+    }
+
+    // Jumlah pemasukan lain atau biaya (yang tidak dibatalkan) sampai tanggal itu
+    public static function danaLainSampai(string $sampai, string $arah): int
+    {
+        return (int) TransaksiDana::whereNull('dibatalkan_pada')->where('arah', $arah)
+            ->whereDate('tanggal', '<=', $sampai)->sum('jumlah');
+    }
+
+    // SHU yang sudah dibagikan sampai tanggal itu
+    public static function shuDibagikanSampai(string $sampai): int
+    {
+        return (int) ShuTahunan::where('status_bagi', 'dibagikan')
+            ->whereDate('tanggal_bagi', '<=', $sampai)->sum('shu_diterima');
     }
 
     // Semua uang masuk dan keluar pada satu bulan, satu entri per catatan (belum diurutkan)
@@ -262,6 +282,41 @@ class Keuangan
                 'via'      => null,
                 'jumlah'   => (int) $p->nominal,
                 'url'      => route('admin.simpanan-data.show', $p->user_id),
+            ];
+        }
+
+        // Biaya operasional dan pemasukan lain
+        foreach (TransaksiDana::whereNull('dibatalkan_pada')->whereBetween('tanggal', [$dari, $sampai])->orderBy('id')->get() as $d) {
+            $tanggal = $d->tanggal->toDateString();
+            $masuk = $d->arah === 'masuk';
+
+            $hasil[] = [
+                'tanggal'  => $tanggal,
+                'urut'     => $tanggal . '5' . sprintf('%010d', $d->id),
+                'arah'     => $d->arah,
+                'kategori' => $masuk ? 'masuk_lain' : 'biaya',
+                'nama'     => '',
+                'ket'      => $d->kategori_nama . ': ' . $d->keterangan,
+                'via'      => null,
+                'jumlah'   => (int) $d->jumlah,
+                'url'      => route('admin.neraca.dana-lain', ['bulan' => (int) $d->tanggal->format('n'), 'tahun' => (int) $d->tanggal->format('Y')]),
+            ];
+        }
+
+        // Pembagian SHU
+        foreach (ShuTahunan::where('status_bagi', 'dibagikan')->whereBetween('tanggal_bagi', [$dari, $sampai])->orderBy('id')->get() as $r) {
+            $tanggal = substr((string) $r->tanggal_bagi, 0, 10);
+
+            $hasil[] = [
+                'tanggal'  => $tanggal,
+                'urut'     => $tanggal . '6' . sprintf('%010d', $r->id),
+                'arah'     => 'keluar',
+                'kategori' => 'bagi_shu',
+                'nama'     => $r->nama_anggota,
+                'ket'      => 'SHU ' . ($r->periode_id ? 'periode' : 'tahun') . ' ' . $r->tahun,
+                'via'      => null,
+                'jumlah'   => (int) $r->shu_diterima,
+                'url'      => route('admin.shu.index', ['periode' => $r->periode_id]),
             ];
         }
 

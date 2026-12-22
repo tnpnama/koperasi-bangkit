@@ -8,9 +8,9 @@
 <div class="ttd">
     @foreach ($kolom as $jabatan)
         <div class="kolom">
-            <div>{{ $jabatan }}</div>
+            <div class="sunting" data-satu-baris>{{ $jabatan }}</div>
             <div class="ruang"></div>
-            <span class="garis">{{ ($nama[$jabatan] ?? '') ?: '(................................)' }}</span>
+            <span class="garis sunting" data-satu-baris>{{ ($nama[$jabatan] ?? '') ?: '(................................)' }}</span>
         </div>
     @endforeach
 </div>

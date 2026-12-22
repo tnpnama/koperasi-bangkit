@@ -87,6 +87,20 @@ class Konfigurasi
             'config' => 'pinjaman.sebrakan.tenor_maks', 'tipe' => 'bulan', 'min' => 1, 'max' => 12,
         ],
 
+        'shu_wajib' => [
+            'grup' => 'SHU', 'label' => 'SHU dari Simpanan Wajib (%)',
+            'config' => 'koperasi.shu.wajib', 'tipe' => 'persen', 'min' => 0, 'max' => 100,
+            'bantuan' => 'Berlaku untuk periode SHU yang belum ditutup. Periode yang sudah ditutup memakai persentase saat ditutup.',
+        ],
+        'shu_jasa' => [
+            'grup' => 'SHU', 'label' => 'SHU dari Jasa Pinjaman (%)',
+            'config' => 'koperasi.shu.jasa', 'tipe' => 'persen', 'min' => 0, 'max' => 100,
+        ],
+        'shu_shr' => [
+            'grup' => 'SHU', 'label' => 'SHU dari SHR (%)',
+            'config' => 'koperasi.shu.shr', 'tipe' => 'persen', 'min' => 0, 'max' => 100,
+        ],
+
         'modal_awal' => [
             'grup' => 'Modal Koperasi', 'label' => 'Modal awal di luar simpanan anggota',
             'config' => 'pinjaman.modal_awal', 'tipe' => 'rupiah', 'min' => 0, 'max' => 100000000000,

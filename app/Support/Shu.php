@@ -20,21 +20,33 @@ use Carbon\Carbon;
  */
 class Shu
 {
-    // Mau mengubah persentase? Cukup ganti angka di sini.
+    // Persentase bawaan. Yang dipakai sehari-hari diambil dari Konfigurasi Sistem (lihat persen()).
     public const PERSEN_WAJIB = 35;
     public const PERSEN_JASA = 25;
     public const PERSEN_SHR = 20;
+
+    // Persentase yang berlaku sekarang: 'wajib' | 'jasa' | 'shr'
+    public static function persen(string $jenis): float
+    {
+        return (float) config('koperasi.shu.' . $jenis, constant('self::PERSEN_' . strtoupper($jenis)));
+    }
+
+    public static function persenSekarang(): array
+    {
+        return ['wajib' => self::persen('wajib'), 'jasa' => self::persen('jasa'), 'shr' => self::persen('shr')];
+    }
 
     // =====================================================
     //  HITUNGAN MURNI (tidak menyentuh database)
     // =====================================================
 
     // SHU satu anggota, dibulatkan ke rupiah terdekat
-    public static function shuAnggota(int $wajib, int $jasa, int $shr): int
+    public static function shuAnggota(int $wajib, int $jasa, int $shr, ?array $persen = null): int
     {
-        $n = $wajib * self::PERSEN_WAJIB + $jasa * self::PERSEN_JASA + $shr * self::PERSEN_SHR;
+        $p = $persen ?? self::persenSekarang();
+        $n = $wajib * $p['wajib'] + $jasa * $p['jasa'] + $shr * $p['shr'];
 
-        return intdiv($n + 50, 100);
+        return (int) round($n / 100);
     }
 
     // Jasa + denda dalam satu pembayaran = jumlah dibayar dikurangi perkiraan bagian pokok
@@ -47,7 +59,7 @@ class Shu
 
     // Menyusun baris hasil dari tiga peta [id anggota => jumlah]. $nama = [id => [nama, status]].
     // Anggota yang ketiganya nol tidak dimasukkan. Urut nama A-Z.
-    public static function susun(array $wajib, array $jasa, array $shr, array $nama): array
+    public static function susun(array $wajib, array $jasa, array $shr, array $nama, ?array $persen = null): array
     {
         $ids = array_unique(array_merge(array_keys($wajib), array_keys($jasa), array_keys($shr)));
         $baris = [];
@@ -68,7 +80,7 @@ class Shu
                 'wajib'   => $w,
                 'jasa'    => $j,
                 'shr'     => $s,
-                'shu'     => self::shuAnggota($w, $j, $s),
+                'shu'     => self::shuAnggota($w, $j, $s, $persen),
             ];
         }
 
@@ -92,11 +104,19 @@ class Shu
     //  MEMBACA DARI DATABASE
     // =====================================================
 
-    // Hasil hitungan langsung untuk satu tahun (belum disimpan)
-    public static function hitung(int $tahun): array
+    // Hasil hitungan langsung untuk satu periode (belum disimpan).
+    //   wajib, SHR : setoran lunas pada bulan-bulan dalam periode
+    //   jasa       : jasa + denda dari pembayaran pinjaman yang tanggalnya dalam periode
+    // $selesai kosong = sampai hari ini.
+    public static function hitungPeriode(Carbon $mulai, ?Carbon $selesai, ?array $persen = null): array
     {
+        $selesai ??= now()->endOfMonth();
+        $dari = $mulai->copy()->startOfMonth();
+        $kodeDari = $dari->year * 100 + $dari->month;
+        $kodeSampai = $selesai->year * 100 + $selesai->month;
+
         $simpanan = TransaksiSimpanan::where('status', 'lunas')
-            ->where('tahun', $tahun)
+            ->whereRaw('(tahun * 100 + bulan) BETWEEN ? AND ?', [$kodeDari, $kodeSampai])
             ->whereIn('jenis', ['wajib', 'shr'])
             ->selectRaw('user_id, jenis, SUM(nominal) as total')
             ->groupBy('user_id', 'jenis')
@@ -112,12 +132,9 @@ class Shu
             }
         }
 
-        $dari = Carbon::create($tahun, 1, 1)->toDateString();
-        $sampai = Carbon::create($tahun, 12, 31)->toDateString();
         $jasa = [];
-
         $pembayaran = PembayaranPinjaman::with('pinjaman:id,nominal,total_bayar')
-            ->whereBetween('tanggal', [$dari, $sampai])->get();
+            ->whereBetween('tanggal', [$dari->toDateString(), $selesai->toDateString()])->get();
 
         foreach ($pembayaran as $b) {
             $jasa[$b->user_id] = ($jasa[$b->user_id] ?? 0) + self::jasaPembayaran(
@@ -132,6 +149,18 @@ class Shu
             $nama[$u->id] = [$u->nama_lengkap, $u->status];
         }
 
-        return self::susun($wajib, $jasa, $shr, $nama);
+        return self::susun($wajib, $jasa, $shr, $nama, $persen);
+    }
+
+    // Cara lama (satu tahun kalender), masih dipakai laporan lama sebagai cadangan
+    public static function hitung(int $tahun): array
+    {
+        return self::hitungPeriode(Carbon::create($tahun, 1, 1), Carbon::create($tahun, 12, 31));
+    }
+
+    // Saldo SHR seorang anggota saat ini (batas pengembalian SHR)
+    public static function saldoShr(int $userId): int
+    {
+        return (int) (Simpanan::saldoSemua()[$userId]['shr'] ?? 0);
     }
 }

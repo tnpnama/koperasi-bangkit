@@ -8,12 +8,14 @@
 @endphp
 
 @section('title', 'Surat Piutang ' . $p->nama_anggota)
+@section('jenis-log', 'surat-piutang')
+@section('periode-log', 'Nomor ' . $nomor)
 
 @section('content')
-    <h1>Surat Keterangan Piutang</h1>
-    <div class="periode">Nomor: {{ $nomor }} &nbsp;|&nbsp; Per {{ $tglTeks($hari) }}</div>
+    <h1 class="sunting" data-satu-baris>Surat Keterangan Piutang</h1>
+    <div class="periode"><span class="sunting" data-satu-baris>Nomor: {{ $nomor }}</span> &nbsp;|&nbsp; Per {{ $tglTeks($hari) }}</div>
 
-    <p>Koperasi menerangkan bahwa anggota berikut memiliki pinjaman dengan rincian:</p>
+    <p class="sunting">Koperasi menerangkan bahwa anggota berikut memiliki pinjaman dengan rincian:</p>
 
     <table style="width:auto; border:0">
         @foreach ([
@@ -29,7 +31,7 @@
         @endforeach
     </table>
 
-    <h2>Rincian Tagihan</h2>
+    <h2 class="sunting" data-satu-baris>Rincian Tagihan</h2>
     <table>
         <thead>
             <tr>
@@ -64,7 +66,7 @@
     <p><strong>Sisa kewajiban per {{ $tglTeks($hari) }}: {{ $rp($ringkas['total']) }}</strong>
         (sisa tagihan {{ $rp($ringkas['tagihan']) }} ditambah denda {{ $rp($ringkas['denda']) }}).</p>
 
-    <h2>Riwayat Pembayaran</h2>
+    <h2 class="sunting" data-satu-baris>Riwayat Pembayaran</h2>
     <table>
         <thead>
             <tr><th class="tgl">Tanggal</th><th class="angka">Jumlah</th><th>Cara</th><th>Keterangan</th></tr>
@@ -83,5 +85,5 @@
         </tbody>
     </table>
 
-    <div class="catatan"><p>Denda dihitung per tanggal cetak dan dapat bertambah selama tagihan belum dilunasi.</p></div>
+    <div class="catatan"><p class="sunting">Denda dihitung per tanggal cetak dan dapat bertambah selama tagihan belum dilunasi.</p></div>
 @endsection

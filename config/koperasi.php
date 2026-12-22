@@ -62,6 +62,9 @@ return [
         'shr'   => 10000,
     ],
 
+    // Pembagian SHU (persen). Bisa diubah SuperAdmin di Konfigurasi Sistem.
+    'shu' => ['wajib' => 35, 'jasa' => 25, 'shr' => 20],
+
     'nama_bulan' => [
         1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
         5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',

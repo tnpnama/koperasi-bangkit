@@ -89,7 +89,7 @@
                             @foreach ($jenisTampil as $j) data-{{ $j }}="{{ $d->saldo[$j] }}" @endforeach>
                             <td class="no"></td>
                             <td>
-                                <a href="{{ route('admin.simpanan-data.show', $d->id) }}" class="text-decoration-none">{{ $d->nama }}</a>
+                            {{ $d->nama }}
                                 @unless ($d->aktif)
                                     <span class="badge text-bg-warning ms-1" title="Akun nonaktif tetapi saldo belum ditarik">nonaktif, ada saldo</span>
                                 @endunless
@@ -128,7 +128,7 @@
                     @forelse ($riwayat as $r)
                         <tr data-nama="{{ mb_strtolower($r['nama']) }}" data-tipe="{{ $r['tipe'] }}">
                             <td class="text-nowrap">{{ $r['tgl'] }}</td>
-                            <td><a href="{{ route('admin.simpanan-data.show', $r['user_id']) }}" class="text-decoration-none">{{ $r['nama'] }}</a></td>
+                            <td><a href="{{ route('admin.simpanan-data.show', $r['user_id']) }}" class="text-decoration-none text-dark">{{ $r['nama'] }}</a></td>
                             <td>{{ $r['jenis'] }}</td>
                             <td><span class="pill {{ $r['tipe'] === 'Setoran' ? 'pill-lunas' : 'pill-telat' }}">{{ $r['tipe'] }}</span></td>
                             <td class="text-end text-nowrap fw-semibold {{ $r['tipe'] === 'Setoran' ? 'text-success' : 'text-danger' }}">{{ $r['tipe'] === 'Setoran' ? '+' : '-' }}{{ $rp($r['nominal']) }}</td>
